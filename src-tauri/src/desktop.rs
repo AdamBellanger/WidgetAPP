@@ -55,6 +55,7 @@ mod win {
         EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GW_HWNDNEXT, GW_OWNER, HWND_TOPMOST, MSG,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, WINEVENT_OUTOFCONTEXT,
         WINEVENT_SKIPOWNPROCESS, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST,
     };
 
     static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -114,9 +115,34 @@ mod win {
             if pin && !crate::wm::debug_topmost() && !covered {
                 raise(app);
             }
-        } else {
-            super::lower(app);
+        } else if RAISED.load(Ordering::SeqCst) {
+            // Shell surfaces (taskbar, toasts, Start, flyouts) take the foreground without
+            // ending "Show desktop": only a real app window sends widgets back down.
+            if is_shell_surface(hwnd) {
+                log::debug!("desktop: ignoring shell surface {}", class_of(hwnd));
+            } else {
+                log::debug!("desktop: {} took the foreground, lowering", class_of(hwnd));
+                super::lower(app);
+            }
         }
+    }
+
+    fn is_shell_surface(hwnd: HWND) -> bool {
+        // SAFETY: read-only style query.
+        let ex = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) } as u32;
+        if ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0) != 0 {
+            return true;
+        }
+        matches!(
+            class_of(hwnd).as_str(),
+            "Shell_TrayWnd"
+                | "Shell_SecondaryTrayWnd"
+                | "ApplicationManager_DesktopShellWindow"
+                | "Windows.UI.Core.CoreWindow"
+                | "XamlExplorerHostIslandWindow"
+                | "NotifyIconOverflowWindow"
+                | "TopLevelWindowForOverflowXamlIsland"
+        )
     }
 
     fn class_of(hwnd: HWND) -> String {
