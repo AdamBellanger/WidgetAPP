@@ -1,4 +1,6 @@
-//! Desktop integration: keep widgets visible through "Show desktop" (Win+D).
+//! Desktop integration, driven by one foreground WinEvent hook:
+//! - keep widgets visible through "Show desktop" (Win+D);
+//! - game mode: hide and suspend widgets while a fullscreen app is in the foreground.
 //!
 //! Widgets live at the bottom of the z-order. Win+D brings the shell's desktop window
 //! (Progman / WorkerW) above every app window, which would cover them. A WinEvent hook watches
@@ -47,15 +49,21 @@ mod win {
     use tauri::{AppHandle, Manager};
     use windows::Win32::Foundation::{HWND, RECT};
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
+    use windows::Win32::UI::Shell::{
+        SHQueryUserNotificationState, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, GetClassNameW, GetMessageW, GetTopWindow, GetWindow, GetWindowLongPtrW,
-        GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetWindowPos,
-        EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GW_HWNDNEXT, GW_OWNER, HWND_TOPMOST, MSG,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, WINEVENT_OUTOFCONTEXT,
-        WINEVENT_SKIPOWNPROCESS, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-        WS_EX_TOPMOST,
+        DispatchMessageW, GetClassNameW, GetForegroundWindow, GetMessageW, GetTopWindow, GetWindow,
+        GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+        IsZoomed, SetWindowPos, EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GW_HWNDNEXT, GW_OWNER,
+        HWND_TOPMOST, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+        WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     };
 
     static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -108,6 +116,8 @@ mod win {
             return;
         }
         let Some(app) = APP.get() else { return };
+        game_mode(app, hwnd);
+        schedule_recheck();
         if is_desktop(hwnd) {
             let pin = app.state::<AppState>().config().global.pin_to_desktop;
             let covered = app_window_above(hwnd);
@@ -124,6 +134,76 @@ mod win {
                 log::debug!("desktop: {} took the foreground, lowering", class_of(hwnd));
                 super::lower(app);
             }
+        }
+    }
+
+    /// Suspend widgets while a fullscreen app owns the foreground (if game mode is on).
+    fn game_mode(app: &AppHandle, hwnd: HWND) {
+        let st = app.state::<AppState>();
+        let enabled = st.config().global.game_mode;
+        let fullscreen = enabled && is_fullscreen(hwnd);
+        if fullscreen != st.runtime().suspended {
+            log::info!(
+                "game mode: {} ({})",
+                if fullscreen {
+                    "suspending widgets"
+                } else {
+                    "resuming widgets"
+                },
+                class_of(hwnd)
+            );
+            crate::actions::set_suspended(app, fullscreen);
+        }
+    }
+
+    /// Apps often switch to fullscreen just after taking the foreground (borderless resize,
+    /// exclusive mode): look at the foreground window again a little later.
+    fn schedule_recheck() {
+        tauri::async_runtime::spawn(async {
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            let Some(app) = APP.get() else { return };
+            // SAFETY: plain query; the handle is only used for read-only checks.
+            let fg = unsafe { GetForegroundWindow() };
+            let mut pid = 0u32;
+            // SAFETY: as above.
+            unsafe { GetWindowThreadProcessId(fg, Some(&mut pid)) };
+            // SAFETY: as above.
+            if !fg.is_invalid() && pid != unsafe { GetCurrentProcessId() } {
+                game_mode(app, fg);
+            }
+        });
+    }
+
+    fn is_fullscreen(hwnd: HWND) -> bool {
+        if hwnd.is_invalid() || is_desktop(hwnd) || is_shell_surface(hwnd) {
+            return false;
+        }
+        // SAFETY: read-only queries on a window handle and its monitor.
+        unsafe {
+            // Exclusive D3D fullscreen and presentation mode are reported by the shell.
+            if let Ok(state) = SHQueryUserNotificationState() {
+                if state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE {
+                    return true;
+                }
+            }
+            // Borderless fullscreen: a non-maximized window covering its whole monitor.
+            if IsZoomed(hwnd).as_bool() || !IsWindowVisible(hwnd).as_bool() {
+                return false;
+            }
+            let mut r = RECT::default();
+            if GetWindowRect(hwnd, &mut r).is_err() {
+                return false;
+            }
+            let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            let mut mi = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if !GetMonitorInfoW(mon, &mut mi).as_bool() {
+                return false;
+            }
+            let m = mi.rcMonitor;
+            r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
         }
     }
 
