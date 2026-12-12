@@ -43,6 +43,20 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "publisher": "DeskWidgets",
+    "shortDescription": "Widgets de bureau pour Windows",
+    "longDescription": "Widgets de bureau légers et personnalisables pour Windows 11, 100 % locaux.",
+    "category": "Utility",
+    "copyright": "DeskWidgets",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["French"]
+      },
+      "wix": {
+        "language": "fr-FR"
+      }
+    }
   }
 }

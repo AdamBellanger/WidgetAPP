@@ -28,7 +28,7 @@ couleur d'accent, taille du texte et options propres au widget).
 Téléchargez l'installeur depuis la page [Releases](../../releases) :
 
 - `DeskWidgets_x.y.z_x64-setup.exe` (NSIS, recommandé, installation par utilisateur) ;
-- `DeskWidgets_x.y.z_x64_en-US.msi` (MSI, pour un déploiement géré).
+- `DeskWidgets_x.y.z_x64_fr-FR.msi` (MSI, pour un déploiement géré).
 
 WebView2 est déjà présent sur Windows 11 ; l'installeur le télécharge sinon.
 
