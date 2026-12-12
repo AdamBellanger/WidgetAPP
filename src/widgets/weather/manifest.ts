@@ -7,7 +7,14 @@ export default defineWidget({
   icon: "",
   size: { min: { w: 160, h: 160 }, default: { w: 320, h: 200 }, max: { w: 640, h: 560 } },
   settings: {
-    city: { kind: "text", label: "Ville", default: "Paris", placeholder: "Ex. : Lyon ou Paris, US", maxLength: 100 },
+    here: { kind: "toggle", label: "Utiliser ma position (localisation Windows)", default: true },
+    city: {
+      kind: "text",
+      label: "Ville (si la position est désactivée ou indisponible)",
+      default: "Paris",
+      placeholder: "Ex. : Lyon ou Paris, US",
+      maxLength: 100,
+    },
     unit: {
       kind: "select",
       label: "Unité",

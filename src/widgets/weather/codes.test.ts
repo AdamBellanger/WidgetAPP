@@ -14,6 +14,8 @@ suite("weather codes", () => {
   it("translates errors", () => {
     expect(errorMessage("not_found")).toMatch(/introuvable/);
     expect(errorMessage("offline")).toMatch(/hors ligne/);
+    expect(errorMessage("location_denied")).toMatch(/Localisation désactivée/);
+    expect(errorMessage("location_unavailable")).toMatch(/Position introuvable/);
     expect(errorMessage("weird")).toMatch(/indisponible/);
   });
 });

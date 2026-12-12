@@ -50,6 +50,7 @@ windows = { version = "0.62", features = [
   "Storage_Streams",
   "UI_Notifications",
   "Data_Xml_Dom",
+  "Devices_Geolocation",
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",

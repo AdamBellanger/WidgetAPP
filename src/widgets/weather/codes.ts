@@ -53,6 +53,10 @@ export function errorMessage(code: string): string {
       return "Ville introuvable. Vérifiez son nom dans les réglages.";
     case "offline":
       return "Météo indisponible hors ligne.";
+    case "location_denied":
+      return "Localisation désactivée dans Windows. Activez-la ou indiquez une ville dans les réglages.";
+    case "location_unavailable":
+      return "Position introuvable. Indiquez une ville dans les réglages.";
     default:
       return "Météo momentanément indisponible.";
   }

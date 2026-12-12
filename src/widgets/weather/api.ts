@@ -19,7 +19,10 @@ export interface WeatherResponse {
   report: Report;
   fetchedAt: number;
   stale: boolean;
+  /** Report for the Windows position rather than the typed city. */
+  here: boolean;
 }
 
 /** Rust fetches and caches (15 min); the webview never touches the network. */
-export const getWeather = (city: string, unit: string) => invoke<WeatherResponse>("weather_get", { city, unit });
+export const getWeather = (city: string, unit: string, here: boolean) =>
+  invoke<WeatherResponse>("weather_get", { city, unit, here });

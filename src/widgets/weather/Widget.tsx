@@ -24,11 +24,11 @@ function wallClock(s: string): Date {
 export default function Weather({ settings, active }: WidgetProps<typeof manifest.settings>) {
   const [data, setData] = useState<WeatherResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const query = `${settings.city}|${settings.unit}`;
+  const query = `${settings.here}|${settings.city}|${settings.unit}`;
 
   usePolling(
     () => {
-      getWeather(settings.city, settings.unit).then(
+      getWeather(settings.city, settings.unit, settings.here).then(
         (r) => {
           setData(r);
           setError(null);
@@ -62,7 +62,14 @@ export default function Weather({ settings, active }: WidgetProps<typeof manifes
     <div class={`weather ${sky}`}>
       <div class="now">
         <div class="place">
-          <span class="city">{report.place.name}</span>
+          <span class="city">
+            {data.here && (
+              <span class="here" title="Ma position" aria-label="Ma position">
+                {"\uE81D"}
+              </span>
+            )}
+            {report.place.name}
+          </span>
           {stale && (
             <span class="stale" title={`Dernière mise à jour à ${timeFmt.format(fetchedAt)}`}>
               <span class="icon">{""}</span> hors ligne · {timeFmt.format(fetchedAt)}

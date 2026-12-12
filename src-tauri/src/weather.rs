@@ -11,6 +11,8 @@ use tokio::sync::Mutex;
 
 const FRESH_MS: i64 = 15 * 60 * 1000;
 const GEOCODE_URL: &str = "https://geocoding-api.open-meteo.com/v1/search";
+/// OpenStreetMap reverse geocoding, only to name the place found by Windows location.
+const REVERSE_URL: &str = "https://nominatim.openstreetmap.org/reverse";
 const FORECAST_URL: &str = "https://api.open-meteo.com/v1/forecast";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -78,11 +80,14 @@ pub struct WeatherResponse {
     pub fetched_at: i64,
     /// True when the network failed and this is the last known report.
     pub stale: bool,
+    /// True when the report is for the Windows position rather than a typed city.
+    pub here: bool,
 }
 
 pub struct WeatherService {
     client: reqwest::Client,
     geocode_url: String,
+    reverse_url: String,
     forecast_url: String,
     cache_path: PathBuf,
     cache: Mutex<Option<HashMap<String, CacheEntry>>>,
@@ -90,10 +95,15 @@ pub struct WeatherService {
 
 impl WeatherService {
     pub fn new(cache_path: PathBuf) -> Self {
-        Self::with_endpoints(cache_path, GEOCODE_URL, FORECAST_URL)
+        Self::with_endpoints(cache_path, GEOCODE_URL, REVERSE_URL, FORECAST_URL)
     }
 
-    fn with_endpoints(cache_path: PathBuf, geocode_url: &str, forecast_url: &str) -> Self {
+    fn with_endpoints(
+        cache_path: PathBuf,
+        geocode_url: &str,
+        reverse_url: &str,
+        forecast_url: &str,
+    ) -> Self {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(10))
             .user_agent(concat!("DeskWidgets/", env!("CARGO_PKG_VERSION")))
@@ -102,6 +112,7 @@ impl WeatherService {
         Self {
             client,
             geocode_url: geocode_url.into(),
+            reverse_url: reverse_url.into(),
             forecast_url: forecast_url.into(),
             cache_path,
             cache: Mutex::new(None),
@@ -130,6 +141,33 @@ impl WeatherService {
             .await
             .map_err(|_| "bad_response".to_string())?;
         pick_place(resp.results.unwrap_or_default(), filter).ok_or_else(|| "not_found".into())
+    }
+
+    /// Name the place at (`lat`, `lon`). Never fails: without a name the widget says "Ma position".
+    async fn reverse(&self, lat: f64, lon: f64) -> Place {
+        let lat_s = lat.to_string();
+        let lon_s = lon.to_string();
+        let found = async {
+            self.client
+                .get(&self.reverse_url)
+                .query(&[
+                    ("lat", lat_s.as_str()),
+                    ("lon", lon_s.as_str()),
+                    ("format", "jsonv2"),
+                    ("zoom", "10"),
+                    ("accept-language", "fr"),
+                ])
+                .send()
+                .await
+                .ok()?
+                .error_for_status()
+                .ok()?
+                .json::<ReverseResponse>()
+                .await
+                .ok()
+        }
+        .await;
+        place_from_reverse(found, lat, lon)
     }
 
     async fn forecast(&self, place: &Place, unit: &str) -> Result<Report, String> {
@@ -185,13 +223,13 @@ impl WeatherService {
         guard
     }
 
-    pub async fn get(&self, city: &str, unit: &str) -> Result<WeatherResponse, String> {
+    pub async fn get(&self, target: &Target, unit: &str) -> Result<WeatherResponse, String> {
         let unit = if unit == "fahrenheit" {
             "fahrenheit"
         } else {
             "celsius"
         };
-        let key = format!("{}|{unit}", city.trim().to_lowercase());
+        let key = format!("{}|{unit}", target.key());
         let now = chrono::Utc::now().timestamp_millis();
 
         let cached = self
@@ -202,6 +240,7 @@ impl WeatherService {
         if let Some(c) = &cached {
             if is_fresh(c.fetched_at, now) {
                 return Ok(WeatherResponse {
+                    here: matches!(target, Target::Here { .. }),
                     report: c.report.clone(),
                     fetched_at: c.fetched_at,
                     stale: false,
@@ -209,10 +248,11 @@ impl WeatherService {
             }
         }
 
-        // Reuse the cached coordinates: geocoding the same city again is pointless.
-        let place = match &cached {
-            Some(c) => Ok(c.report.place.clone()),
-            None => self.geocode(city).await,
+        // Reuse the cached place: geocoding the same place again is pointless.
+        let place = match (&cached, target) {
+            (Some(c), _) => Ok(c.report.place.clone()),
+            (None, Target::City(city)) => self.geocode(city).await,
+            (None, Target::Here { lat, lon }) => Ok(self.reverse(*lat, *lon).await),
         };
         let fetched = match place {
             Ok(p) => self.forecast(&p, unit).await,
@@ -233,6 +273,7 @@ impl WeatherService {
                     }
                 }
                 Ok(WeatherResponse {
+                    here: matches!(target, Target::Here { .. }),
                     report,
                     fetched_at: now,
                     stale: false,
@@ -240,6 +281,7 @@ impl WeatherService {
             }
             Err(e) => match cached {
                 Some(c) => Ok(WeatherResponse {
+                    here: matches!(target, Target::Here { .. }),
                     report: c.report,
                     fetched_at: c.fetched_at,
                     stale: true,
@@ -250,16 +292,101 @@ impl WeatherService {
     }
 }
 
+/// What to report on: a named city, or the position Windows gives us.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Target {
+    City(String),
+    Here { lat: f64, lon: f64 },
+}
+
+impl Target {
+    /// Coordinates rounded to 0.01° (about 1 km): enough for a forecast, and all that leaves
+    /// the machine.
+    pub fn here(lat: f64, lon: f64) -> Self {
+        let r = |v: f64| (v * 100.0).round() / 100.0;
+        Target::Here {
+            lat: r(lat),
+            lon: r(lon),
+        }
+    }
+
+    fn key(&self) -> String {
+        match self {
+            Target::City(c) => c.trim().to_lowercase(),
+            Target::Here { lat, lon } => format!("@{lat:.2},{lon:.2}"),
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn weather_get(
     service: tauri::State<'_, WeatherService>,
     city: String,
     unit: String,
+    here: Option<bool>,
 ) -> Result<WeatherResponse, String> {
-    if city.trim().is_empty() || city.len() > 100 {
+    if city.len() > 100 {
         return Err("not_found".into());
     }
-    service.get(&city, &unit).await
+    if here.unwrap_or(false) {
+        match locate().await {
+            Ok((lat, lon)) => return service.get(&Target::here(lat, lon), &unit).await,
+            // Fall back to the city typed in the settings, if any.
+            Err(e) if city.trim().is_empty() => return Err(e),
+            Err(e) => log::info!("location unavailable ({e}), using the city"),
+        }
+    }
+    if city.trim().is_empty() {
+        return Err("not_found".into());
+    }
+    service.get(&Target::City(city), &unit).await
+}
+
+/// Current position from Windows location services (Wi-Fi based, no GPS needed). Errors:
+/// `location_denied` when location is turned off for apps, `location_unavailable` otherwise.
+async fn locate() -> Result<(f64, f64), String> {
+    tauri::async_runtime::spawn_blocking(locate_blocking)
+        .await
+        .map_err(|_| "location_unavailable".to_string())?
+}
+
+#[cfg(windows)]
+fn locate_blocking() -> Result<(f64, f64), String> {
+    use windows::Devices::Geolocation::{GeolocationAccessStatus, Geolocator, PositionAccuracy};
+    use windows::Foundation::TimeSpan;
+    let access = Geolocator::RequestAccessAsync()
+        .and_then(|op| op.join())
+        .map_err(|_| "location_unavailable".to_string())?;
+    if access != GeolocationAccessStatus::Allowed {
+        return Err("location_denied".into());
+    }
+    let pos = (|| {
+        let g = Geolocator::new()?;
+        g.SetDesiredAccuracy(PositionAccuracy::Default)?;
+        // A position up to 30 minutes old is fine for weather, and answers instantly.
+        let max_age = TimeSpan {
+            Duration: 30 * 60 * 10_000_000,
+        };
+        let timeout = TimeSpan {
+            Duration: 15 * 10_000_000,
+        };
+        let p = g
+            .GetGeopositionAsyncWithAgeAndTimeout(max_age, timeout)?
+            .join()?
+            .Coordinate()?
+            .Point()?
+            .Position()?;
+        windows::core::Result::Ok((p.Latitude, p.Longitude))
+    })();
+    pos.map_err(|e| {
+        log::info!("geolocation failed: {e}");
+        "location_unavailable".to_string()
+    })
+}
+
+#[cfg(not(windows))]
+fn locate_blocking() -> Result<(f64, f64), String> {
+    Err("location_unavailable".into())
 }
 
 pub fn is_fresh(fetched_at: i64, now: i64) -> bool {
@@ -274,6 +401,45 @@ pub fn split_query(q: &str) -> (&str, Option<&str>) {
             (name.trim(), (!f.is_empty()).then_some(f))
         }
         None => (q.trim(), None),
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ReverseAddress {
+    city: Option<String>,
+    town: Option<String>,
+    village: Option<String>,
+    municipality: Option<String>,
+    state: Option<String>,
+    country: Option<String>,
+    country_code: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReverseResponse {
+    name: Option<String>,
+    #[serde(default)]
+    address: ReverseAddress,
+}
+
+fn place_from_reverse(found: Option<ReverseResponse>, lat: f64, lon: f64) -> Place {
+    let found = found.unwrap_or(ReverseResponse {
+        name: None,
+        address: ReverseAddress::default(),
+    });
+    let a = found.address;
+    let name = [a.city, a.town, a.village, a.municipality, found.name]
+        .into_iter()
+        .flatten()
+        .find(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| "Ma position".into());
+    Place {
+        name,
+        country: a.country,
+        country_code: a.country_code.map(|c| c.to_uppercase()),
+        admin1: a.state,
+        latitude: lat,
+        longitude: lon,
     }
 }
 
@@ -490,11 +656,50 @@ mod tests {
         }
     }
 
+    #[test]
+    fn rounds_position_and_keys_it() {
+        let t = Target::here(45.764_043, 4.835_659);
+        assert_eq!(
+            t,
+            Target::Here {
+                lat: 45.76,
+                lon: 4.84
+            }
+        );
+        assert_eq!(t.key(), "@45.76,4.84");
+        assert_eq!(Target::City(" Lyon ".into()).key(), "lyon");
+    }
+
+    #[test]
+    fn names_reverse_geocoded_places() {
+        let json = r#"{"name":"Villeurbanne","address":{"town":"Villeurbanne","state":"Auvergne-Rhône-Alpes","country":"France","country_code":"fr"}}"#;
+        let p = place_from_reverse(serde_json::from_str(json).ok(), 45.77, 4.88);
+        assert_eq!(p.name, "Villeurbanne");
+        assert_eq!(p.country_code.as_deref(), Some("FR"));
+        assert_eq!(p.admin1.as_deref(), Some("Auvergne-Rhône-Alpes"));
+        assert_eq!((p.latitude, p.longitude), (45.77, 4.88));
+        // No answer (offline): still a usable place.
+        assert_eq!(place_from_reverse(None, 1.0, 2.0).name, "Ma position");
+    }
+
+    #[tokio::test]
+    async fn offline_position_is_named_but_reports_offline() {
+        let dir = temp_dir("here");
+        let svc = offline_service(&dir);
+        assert_eq!(
+            svc.get(&Target::here(45.0, 4.0), "celsius")
+                .await
+                .unwrap_err(),
+            "offline"
+        );
+    }
+
     /// Endpoints on a closed local port: every request fails like a machine without network.
     fn offline_service(dir: &std::path::Path) -> WeatherService {
         WeatherService::with_endpoints(
             dir.join("weather.json"),
             "http://127.0.0.1:9/geo",
+            "http://127.0.0.1:9/reverse",
             "http://127.0.0.1:9/forecast",
         )
     }
@@ -522,7 +727,7 @@ mod tests {
     async fn offline_without_cache_reports_offline() {
         let dir = temp_dir("nocache");
         let err = offline_service(&dir)
-            .get("Lyon", "celsius")
+            .get(&Target::City("Lyon".into()), "celsius")
             .await
             .unwrap_err();
         assert_eq!(err, "offline");
@@ -534,7 +739,7 @@ mod tests {
         let old = chrono::Utc::now().timestamp_millis() - 2 * FRESH_MS;
         seed_cache(&dir, old);
         let r = offline_service(&dir)
-            .get(" lyon ", "celsius")
+            .get(&Target::City(" lyon ".into()), "celsius")
             .await
             .unwrap();
         assert!(r.stale);
@@ -547,12 +752,15 @@ mod tests {
         let dir = temp_dir("fresh");
         let recent = chrono::Utc::now().timestamp_millis() - 60_000;
         seed_cache(&dir, recent);
-        let r = offline_service(&dir).get("Lyon", "celsius").await.unwrap();
+        let r = offline_service(&dir)
+            .get(&Target::City("Lyon".into()), "celsius")
+            .await
+            .unwrap();
         assert!(!r.stale);
         assert_eq!(r.fetched_at, recent);
         // Another unit is a different cache entry: offline and uncached.
         let err = offline_service(&dir)
-            .get("Lyon", "fahrenheit")
+            .get(&Target::City("Lyon".into()), "fahrenheit")
             .await
             .unwrap_err();
         assert_eq!(err, "offline");

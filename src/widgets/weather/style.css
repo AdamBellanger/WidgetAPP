@@ -53,6 +53,12 @@
   gap: 8px;
   min-width: 0;
 }
+.weather .city .here {
+  font-family: var(--font-icons);
+  font-size: 0.72em;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
 .weather .city {
   font-weight: 600;
   font-size: 1.02em;
