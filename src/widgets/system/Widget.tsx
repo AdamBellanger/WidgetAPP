@@ -6,10 +6,18 @@ import { pickDisk, systemSnapshot, type Snapshot } from "./api";
 import type manifest from "./manifest";
 import "./style.css";
 
-function Ring({ value, label, detail }: { value: number; label: string; detail: string }) {
+type Level = "" | "warn" | "crit";
+
+/** Usage gauges warn when high. */
+const usageLevel = (v: number): Level => (v >= 90 ? "crit" : v >= 75 ? "warn" : "");
+/** Battery warns when low, not when full. */
+const batteryLevel = (v: number, charging: boolean): Level =>
+  charging ? "" : v <= 10 ? "crit" : v <= 20 ? "warn" : "";
+
+function Ring({ value, label, detail, level }: { value: number; label: string; detail: string; level?: Level }) {
   const r = 26;
   const c = 2 * Math.PI * r;
-  const level = value >= 90 ? "crit" : value >= 75 ? "warn" : "";
+  level ??= usageLevel(value);
   return (
     <figure class={`ring ${level}`} title={detail}>
       <svg viewBox="0 0 64 64">
@@ -76,6 +84,7 @@ export default function SystemWidget({ settings, active }: WidgetProps<typeof ma
         {bat && (
           <Ring
             value={bat.percent}
+            level={batteryLevel(bat.percent, bat.charging)}
             label={bat.charging ? "Charge" : "Batterie"}
             detail={bat.plugged ? "Sur secteur" : "Sur batterie"}
           />
