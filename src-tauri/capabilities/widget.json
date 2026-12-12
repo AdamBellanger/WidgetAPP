@@ -19,6 +19,8 @@
     "allow-store-get",
     "allow-store-set",
     "allow-system-snapshot",
-    "allow-weather-get"
+    "allow-weather-get",
+    "allow-media-get",
+    "allow-media-control"
   ]
 }

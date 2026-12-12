@@ -1,0 +1,144 @@
+.music {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+  container-type: size;
+}
+.music.idle {
+  align-items: center;
+  justify-content: center;
+  color: var(--text-2);
+  font-size: 0.9em;
+}
+.music.idle .note {
+  font-size: 26px;
+  color: var(--accent);
+}
+
+/* Static blurred artwork: rendered once, no animation, no continuous cost. */
+.music .backdrop {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(36px) saturate(1.5) brightness(0.62);
+  opacity: 0.9;
+  z-index: 0;
+  animation: fade-in var(--dur-slow) var(--ease) both;
+}
+.music:has(.backdrop) {
+  --text: #fff;
+  --text-2: rgba(255, 255, 255, 0.72);
+  --fill-2: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+}
+.music > :not(.backdrop) {
+  position: relative;
+  z-index: 1;
+}
+
+.music .row {
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+  align-items: center;
+}
+.music .artwork {
+  flex-shrink: 0;
+  width: min(64px, 40cqh);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--fill-2);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.music .artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.music .artwork .icon {
+  font-size: 22px;
+  color: var(--text-2);
+}
+.music .meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.music .source {
+  font-size: 0.72em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+.music .title,
+.music .artist {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.music .title {
+  font-weight: 600;
+  font-size: 1.02em;
+}
+.music .artist {
+  color: var(--text-2);
+  font-size: 0.9em;
+}
+
+.music .progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72em;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.music .bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.music .fill {
+  height: 100%;
+  width: 0;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.music .controls {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+.music .controls .btn-icon {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
+.music .controls .play {
+  font-size: 18px;
+}
+.music .controls .btn-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@container (max-height: 120px) {
+  .music .progress {
+    display: none;
+  }
+}

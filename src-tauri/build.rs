@@ -14,6 +14,8 @@ const COMMANDS: &[&str] = &[
     "store_set",
     "system_snapshot",
     "weather_get",
+    "media_get",
+    "media_control",
 ];
 
 fn main() {

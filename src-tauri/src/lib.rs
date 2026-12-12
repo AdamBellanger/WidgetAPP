@@ -3,6 +3,7 @@ mod commands;
 mod config;
 mod layout;
 mod logger;
+mod media;
 mod platform;
 mod state;
 mod store;
@@ -56,6 +57,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState::new(paths, config));
     app.manage(wm::GeometryTracker::default());
     app.manage(system::SysMonitor::default());
+    app.manage(media::MediaService::default());
     app.manage(weather::WeatherService::new(
         root.join("cache").join("weather.json"),
     ));
@@ -72,6 +74,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = handle.global_shortcut().register(EDIT_SHORTCUT) {
         log::warn!("cannot register {EDIT_SHORTCUT}: {e}");
     }
+    media::start(handle.clone());
     wm::sync_windows(&handle);
     if !onboarded {
         wm::open_manager(&handle, Some("gallery"), None)?;
@@ -117,6 +120,8 @@ pub fn run() {
             store::store_set,
             system::system_snapshot,
             weather::weather_get,
+            media::media_get,
+            media::media_control,
         ])
         .setup(setup)
         .build(tauri::generate_context!())
