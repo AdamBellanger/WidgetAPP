@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "manager",
+  "description": "Manager window: gallery and settings.",
+  "windows": ["manager"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-config",
+    "allow-get-runtime",
+    "allow-set-edit-mode",
+    "allow-set-hidden",
+    "allow-add-instance",
+    "allow-duplicate-instance",
+    "allow-remove-instance",
+    "allow-update-instance-settings",
+    "allow-update-global",
+    "allow-quit-app"
+  ]
+}

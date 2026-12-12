@@ -1,0 +1,110 @@
+.clock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.clock-analog {
+  width: min(92cqw, 92cqh);
+  height: min(92cqw, 92cqh);
+}
+.clock-analog svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.clock-analog .face {
+  fill: rgba(255, 255, 255, 0.96);
+}
+.clock-analog.night .face,
+:root[data-theme="dark"] .clock-analog .face {
+  fill: rgba(18, 18, 22, 0.9);
+}
+.clock-analog .tick {
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+.clock-analog .tick.major {
+  stroke: var(--text-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.clock-analog .num {
+  font: 600 17px var(--font-display);
+  fill: var(--text);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.clock-analog .zone {
+  font: 700 10px var(--font-ui);
+  fill: var(--text-2);
+  text-anchor: middle;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.clock-analog .hand {
+  stroke: var(--text);
+  stroke-linecap: round;
+}
+.clock-analog .hand.hour {
+  stroke-width: 6;
+}
+.clock-analog .hand.minute {
+  stroke-width: 4;
+}
+.clock-analog .hand.second {
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+.clock-analog .pivot {
+  fill: var(--text);
+}
+.clock-analog .pivot-second {
+  fill: var(--accent);
+}
+
+.clock-date-chip {
+  position: absolute;
+  bottom: 8%;
+  font-size: max(10px, 5.5cqmin);
+  font-weight: 600;
+  color: var(--accent);
+  text-transform: capitalize;
+  opacity: 0;
+}
+
+.clock-digital {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.clock-digital .label {
+  font-weight: 600;
+  font-size: max(11px, 7cqmin);
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.clock-digital .time {
+  font: 600 min(30cqw, 52cqh) / 1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.clock-digital .colon {
+  margin: 0 0.02em;
+  position: relative;
+  top: -0.06em;
+}
+.clock-digital .sec,
+.clock-digital .ampm {
+  font-size: 0.34em;
+  color: var(--text-2);
+  margin-left: 0.18em;
+  letter-spacing: 0;
+}
+.clock-digital .date {
+  margin-top: 0.3em;
+  font-size: max(12px, 8cqmin);
+  color: var(--text-2);
+  text-transform: capitalize;
+}

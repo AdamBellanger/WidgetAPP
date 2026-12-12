@@ -1,32 +1,32 @@
-import { defineConfig } from "vite";
 import preact from "@preact/preset-vite";
-// @ts-expect-error type error without @types/node package
-import process from "node:process";
+import { readFileSync } from "node:fs";
+import { defineConfig } from "vitest/config";
+
 const host = process.env.TAURI_DEV_HOST;
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
 // https://vite.dev/config/
-export default defineConfig(() => ({
+export default defineConfig({
   plugins: [preact()],
-
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent Vite from obscuring rust errors
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
+  // Tauri expects a fixed port and its own error output.
   clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,
     strictPort: true,
     host: host || false,
-    hmr: host
-      ? {
-          protocol: "ws",
-          host,
-          port: 1421,
-        }
-      : undefined,
-    watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
-    },
+    hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
+    watch: { ignored: ["**/src-tauri/**"] },
   },
-}));
+  build: {
+    target: "chrome120",
+    // No inline modulepreload polyfill: WebView2 supports modulepreload natively, and the CSP forbids inline code.
+    modulePreload: { polyfill: false },
+  },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts"],
+  },
+});

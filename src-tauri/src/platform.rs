@@ -2,17 +2,24 @@
 
 /// Make a widget window behave like a desktop accessory:
 /// hidden from Alt-Tab and the taskbar, no DWM rounded corners, no DWM border.
+/// Runs on the main thread: subclassing only works from the thread that owns the window.
 #[cfg(windows)]
 pub fn style_widget_window(window: &tauri::WebviewWindow) {
+    let w = window.clone();
+    let _ = window.run_on_main_thread(move || style_on_owner_thread(&w));
+}
+
+#[cfg(windows)]
+fn style_on_owner_thread(window: &tauri::WebviewWindow) {
     use windows::Win32::Graphics::Dwm::{
         DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE,
         DWMWCP_DONOTROUND,
     };
+    use windows::Win32::UI::Shell::SetWindowSubclass;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, SWP_FRAMECHANGED,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
-    use windows::Win32::UI::Shell::SetWindowSubclass;
     let Ok(hwnd) = window.hwnd() else { return };
     // SAFETY: hwnd is a live window owned by this process; all calls are plain Win32 setters.
     unsafe {
@@ -31,7 +38,12 @@ pub fn style_widget_window(window: &tauri::WebviewWindow) {
         );
         // DWMWA_COLOR_NONE: no 1px accent border on Windows 11.
         let none: u32 = 0xFFFF_FFFE;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, std::ptr::from_ref(&none).cast(), 4);
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            std::ptr::from_ref(&none).cast(),
+            4,
+        );
         let _ = SetWindowPos(
             hwnd,
             None,
@@ -71,3 +83,6 @@ unsafe extern "system" fn widget_subclass_proc(
 
 #[cfg(not(windows))]
 pub fn style_widget_window(_window: &tauri::WebviewWindow) {}
+
+/// Desktop pinning, implemented in the desktop module (M6).
+pub fn pin_to_desktop(_window: &tauri::WebviewWindow, _enabled: bool) {}

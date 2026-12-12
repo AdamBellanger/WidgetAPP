@@ -1,7 +1,22 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "widget",
-  "description": "Minimal capability for widget windows",
+  "description": "Widget windows: read config, own data, drag/resize themselves in edit mode.",
   "windows": ["w-*"],
-  "permissions": ["core:event:default", "core:window:allow-start-dragging"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-set-min-size",
+    "core:window:allow-set-max-size",
+    "allow-get-config",
+    "allow-get-runtime",
+    "allow-set-edit-mode",
+    "allow-duplicate-instance",
+    "allow-remove-instance",
+    "allow-open-manager",
+    "allow-store-get",
+    "allow-store-set"
+  ]
 }
