@@ -86,7 +86,6 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let onboarded = config.global.onboarded;
     let autostart = config.global.autostart;
     app.manage(AppState::new(paths, config));
-    app.manage(wm::GeometryTracker::default());
     app.manage(system::SysMonitor::default());
     app.manage(media::MediaService::default());
     app.manage(reminders::Reminders::load(root.join("reminders.json")));
@@ -109,6 +108,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     media::start(handle.clone());
     reminders::start(handle.clone());
+    wm::install_move_handler(&handle);
     wm::sync_windows(&handle);
     desktop::start(app.handle());
     if !onboarded {
@@ -134,7 +134,6 @@ pub fn run() {
                 })
                 .build(),
         )
-        .on_window_event(wm::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_config,
             commands::get_runtime,

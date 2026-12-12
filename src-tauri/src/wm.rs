@@ -5,18 +5,13 @@ use crate::layout::{self, MonitorGeom, Rect};
 use crate::platform;
 use crate::state::{self, AppState};
 use serde_json::json;
-use std::collections::HashMap;
-use std::sync::Mutex;
-use std::time::Duration;
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, Window, WindowEvent,
+    WebviewWindowBuilder,
 };
 
 pub const MANAGER: &str = "manager";
 const WIDGET_PREFIX: &str = "w-";
-/// Quiet time after the last move/resize event before snapping and saving.
-const SETTLE: Duration = Duration::from_millis(350);
 
 pub fn label_for(id: &str) -> String {
     format!("{WIDGET_PREFIX}{id}")
@@ -241,41 +236,19 @@ pub fn new_slot(app: &AppHandle, w: f64, h: f64) -> (Option<String>, Rect, f64) 
     (Some(mon.name.clone()), slot, mon.scale)
 }
 
-/// Per-window generation counters used to debounce move/resize bursts.
-#[derive(Default)]
-pub struct GeometryTracker {
-    gens: Mutex<HashMap<String, u64>>,
-}
-
-pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    if !matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
-        return;
-    }
-    let Some(id) = instance_id(window.label()) else {
-        return;
-    };
-    let app = window.app_handle().clone();
-    // Geometry only changes on purpose in edit mode; other moves (DPI or display changes)
-    // must not overwrite the saved layout.
-    if !app.state::<AppState>().runtime().edit_mode {
-        return;
-    }
-    let id = id.to_string();
-    let gen = {
-        let tracker = app.state::<GeometryTracker>();
-        let mut gens = tracker.gens.lock().unwrap_or_else(|e| e.into_inner());
-        let g = gens.entry(id.clone()).or_default();
-        *g += 1;
-        *g
-    };
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(SETTLE).await;
-        let current = {
-            let tracker = app.state::<GeometryTracker>();
-            let gens = tracker.gens.lock().unwrap_or_else(|e| e.into_inner());
-            gens.get(&id).copied()
-        };
-        if current == Some(gen) {
+/// Persist geometry when the user finishes moving or resizing a widget. Called from the
+/// window subclass on WM_EXITSIZEMOVE, which only follows a user drag/resize loop: DPI or
+/// display changes move windows without it and never overwrite the saved layout.
+pub fn install_move_handler(app: &AppHandle) {
+    let app = app.clone();
+    platform::on_move_end(move |hwnd| {
+        let found = widget_windows(&app)
+            .into_iter()
+            .find(|w| w.hwnd().is_ok_and(|h| h.0 as isize == hwnd));
+        if let Some(id) = found
+            .as_ref()
+            .and_then(|w| instance_id(w.label()).map(str::to_string))
+        {
             settle(&app, &id);
         }
     });

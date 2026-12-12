@@ -218,6 +218,14 @@ mod backdrop {
 #[cfg(windows)]
 const WIDGET_SUBCLASS_ID: usize = 0xD35C;
 
+type MoveEndHandler = Box<dyn Fn(isize) + Send + Sync>;
+static MOVE_END: std::sync::OnceLock<MoveEndHandler> = std::sync::OnceLock::new();
+
+/// Register the callback run when the user ends a move/resize loop on a widget window.
+pub fn on_move_end(f: impl Fn(isize) + Send + Sync + 'static) {
+    let _ = MOVE_END.set(Box::new(f));
+}
+
 #[cfg(windows)]
 unsafe extern "system" fn widget_subclass_proc(
     hwnd: windows::Win32::Foundation::HWND,
@@ -229,9 +237,14 @@ unsafe extern "system" fn widget_subclass_proc(
 ) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::UI::Shell::DefSubclassProc;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, STYLESTRUCT, WM_DPICHANGED, WM_SIZE, WM_STYLECHANGING, WS_EX_APPWINDOW,
-        WS_EX_TOOLWINDOW,
+        GWL_EXSTYLE, STYLESTRUCT, WM_DPICHANGED, WM_EXITSIZEMOVE, WM_SIZE, WM_STYLECHANGING,
+        WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
+    if msg == WM_EXITSIZEMOVE {
+        if let Some(f) = MOVE_END.get() {
+            f(hwnd.0 as isize);
+        }
+    }
     if msg == WM_SIZE || msg == WM_DPICHANGED {
         backdrop::resized(hwnd);
     }
