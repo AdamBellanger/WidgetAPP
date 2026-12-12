@@ -25,6 +25,9 @@ export default defineConfig({
     // No inline modulepreload polyfill: WebView2 supports modulepreload natively, and the CSP forbids inline code.
     modulePreload: { polyfill: false },
   },
+  // Vitest gets its own cache: sharing the dev server's dependency cache while
+  // `tauri dev` runs breaks the test runner.
+  cacheDir: process.env.VITEST ? "node_modules/.vitest" : "node_modules/.vite",
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
