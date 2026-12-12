@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "store_get",
     "store_set",
     "system_snapshot",
+    "weather_get",
 ];
 
 fn main() {

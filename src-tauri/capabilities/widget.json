@@ -18,6 +18,7 @@
     "allow-open-manager",
     "allow-store-get",
     "allow-store-set",
-    "allow-system-snapshot"
+    "allow-system-snapshot",
+    "allow-weather-get"
   ]
 }

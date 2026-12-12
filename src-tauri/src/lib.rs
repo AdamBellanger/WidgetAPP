@@ -8,6 +8,7 @@ mod state;
 mod store;
 mod system;
 mod tray;
+mod weather;
 mod wm;
 
 use state::{AppState, Paths};
@@ -55,6 +56,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState::new(paths, config));
     app.manage(wm::GeometryTracker::default());
     app.manage(system::SysMonitor::default());
+    app.manage(weather::WeatherService::new(
+        root.join("cache").join("weather.json"),
+    ));
 
     let handle = app.handle().clone();
     let st = app.state::<AppState>();
@@ -112,6 +116,7 @@ pub fn run() {
             store::store_get,
             store::store_set,
             system::system_snapshot,
+            weather::weather_get,
         ])
         .setup(setup)
         .build(tauri::generate_context!())

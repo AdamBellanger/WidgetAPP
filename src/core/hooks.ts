@@ -80,8 +80,11 @@ export function useToday(active: boolean): Date {
   return today;
 }
 
-/** Run `fn` now and then every `periodMs` while active (aligned to the period). */
-export function usePolling(fn: () => void, periodMs: number, active: boolean): void {
+/**
+ * Run `fn` now and then every `periodMs` while active (aligned to the period).
+ * Changing `key` (e.g. a city setting) restarts the cycle immediately.
+ */
+export function usePolling(fn: () => void, periodMs: number, active: boolean, key = ""): void {
   const fnRef = useRef(fn);
   useLayoutEffect(() => {
     fnRef.current = fn;
@@ -95,7 +98,7 @@ export function usePolling(fn: () => void, periodMs: number, active: boolean): v
     };
     loop();
     return () => clearTimeout(timer);
-  }, [periodMs, active]);
+  }, [periodMs, active, key]);
 }
 
 /**

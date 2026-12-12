@@ -4,6 +4,7 @@ import clock from "./clock/manifest";
 import notes from "./notes/manifest";
 import system from "./system/manifest";
 import todo from "./todo/manifest";
+import weather from "./weather/manifest";
 
 /**
  * All available widgets. Adding a widget = creating `src/widgets/<id>/` with
@@ -12,6 +13,7 @@ import todo from "./todo/manifest";
 export const widgets: WidgetEntry[] = [
   entry(clock, () => import("./clock/Widget")),
   entry(calendar, () => import("./calendar/Widget")),
+  entry(weather, () => import("./weather/Widget")),
   entry(notes, () => import("./notes/Widget")),
   entry(todo, () => import("./todo/Widget")),
   entry(system, () => import("./system/Widget")),

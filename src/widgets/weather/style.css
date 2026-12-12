@@ -1,0 +1,164 @@
+.weather {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  container-type: size;
+  transition: background var(--dur-slow) var(--ease);
+}
+.weather.empty {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 0.9em;
+}
+
+/* Sky tints (macOS-like), drawn over the glass so the theme still shows at the edges. */
+.weather[class*="sky-"] {
+  --text: #fff;
+  --text-2: rgba(255, 255, 255, 0.78);
+  --text-3: rgba(255, 255, 255, 0.5);
+  color: var(--text);
+}
+.weather.sky-clear.day {
+  background: linear-gradient(170deg, rgba(41, 128, 225, 0.97), rgba(88, 170, 240, 0.94));
+}
+.weather.sky-cloudy.day {
+  background: linear-gradient(170deg, rgba(70, 122, 182, 0.97), rgba(130, 160, 196, 0.94));
+}
+.weather.sky-overcast,
+.weather.sky-fog {
+  background: linear-gradient(170deg, rgba(92, 104, 122, 0.97), rgba(128, 138, 152, 0.94));
+}
+.weather.sky-rain {
+  background: linear-gradient(170deg, rgba(56, 72, 102, 0.97), rgba(88, 106, 138, 0.94));
+}
+.weather.sky-snow {
+  background: linear-gradient(170deg, rgba(118, 140, 170, 0.97), rgba(166, 182, 204, 0.94));
+}
+.weather.sky-storm {
+  background: linear-gradient(170deg, rgba(40, 42, 70, 0.97), rgba(72, 70, 104, 0.97));
+}
+.weather.night {
+  background: linear-gradient(170deg, rgba(14, 22, 48, 0.97), rgba(36, 48, 86, 0.97));
+}
+
+.weather .place {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.weather .city {
+  font-weight: 600;
+  font-size: 1.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.weather .stale {
+  font-size: 0.72em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.weather .stale .icon {
+  font-size: 0.9em;
+}
+.weather .temp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.weather .temp {
+  font: 300 calc(46px * var(--font-scale)) / 1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.weather .emoji {
+  font-family: "Segoe UI Emoji", sans-serif;
+  line-height: 1;
+}
+.weather .emoji.big {
+  font-size: calc(34px * var(--font-scale));
+}
+.weather .label {
+  font-weight: 600;
+  font-size: 0.9em;
+  margin-top: 2px;
+}
+.weather .details {
+  display: flex;
+  gap: 10px;
+  font-size: 0.85em;
+  color: var(--text-2);
+}
+
+.weather .hourly,
+.weather .daily {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: none;
+}
+.weather .hourly {
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.weather .hourly li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+}
+.weather .daily {
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.weather .daily li {
+  display: grid;
+  grid-template-columns: 3em 1.6em 1fr 2.6em 2.6em;
+  align-items: center;
+  font-size: 0.86em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.weather .daily .day {
+  text-align: left;
+  text-transform: capitalize;
+  font-weight: 600;
+}
+.weather .daily .emoji {
+  text-align: center;
+}
+.weather .daily .rain {
+  color: #9fd8ff;
+  font-size: 0.85em;
+}
+
+/* Wide enough: hourly strip. Tall enough: 5-day list. Small: current conditions only. */
+@container (min-width: 250px) and (min-height: 160px) {
+  .weather .hourly {
+    display: flex;
+  }
+  .weather .details .extra {
+    display: inline;
+  }
+}
+@container (min-height: 320px) {
+  .weather .daily {
+    display: flex;
+  }
+}
+@container (max-width: 190px) {
+  .weather .details .extra {
+    display: none;
+  }
+}
