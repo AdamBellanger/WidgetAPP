@@ -84,9 +84,6 @@ unsafe extern "system" fn widget_subclass_proc(
 #[cfg(not(windows))]
 pub fn style_widget_window(_window: &tauri::WebviewWindow) {}
 
-/// Desktop pinning, implemented in the desktop module (M6).
-pub fn pin_to_desktop(_window: &tauri::WebviewWindow, _enabled: bool) {}
-
 /// AppUserModelId used for toasts; equals the bundle identifier.
 pub const AUMID: &str = "com.deskwidgets.app";
 

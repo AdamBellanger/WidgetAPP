@@ -27,7 +27,7 @@ pub fn instance_id(label: &str) -> Option<&str> {
 }
 
 /// Debug aid for screenshots: keep widgets above other windows instead of below.
-fn debug_topmost() -> bool {
+pub fn debug_topmost() -> bool {
     cfg!(debug_assertions) && std::env::var_os("DESKWIDGETS_DEBUG_TOPMOST").is_some()
 }
 
@@ -124,9 +124,6 @@ pub fn spawn_widget(
     let win = builder.build()?;
     platform::style_widget_window(&win);
     place(app, &win, inst);
-    if global.pin_to_desktop {
-        platform::pin_to_desktop(&win, true);
-    }
     if app.state::<AppState>().runtime().widgets_visible() {
         win.show()?;
     }
@@ -189,8 +186,8 @@ pub fn apply_acrylic(app: &AppHandle, enabled: bool) {
 }
 
 pub fn apply_pin(app: &AppHandle, enabled: bool) {
-    for w in widget_windows(app) {
-        platform::pin_to_desktop(&w, enabled);
+    if !enabled {
+        crate::desktop::lower(app);
     }
 }
 

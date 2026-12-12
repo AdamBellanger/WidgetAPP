@@ -2,6 +2,7 @@ mod actions;
 mod calls;
 mod commands;
 mod config;
+mod desktop;
 mod layout;
 mod logger;
 mod media;
@@ -97,6 +98,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     media::start(handle.clone());
     reminders::start(handle.clone());
     wm::sync_windows(&handle);
+    desktop::start(app.handle());
     if !onboarded {
         wm::open_manager(&handle, Some("gallery"), None)?;
     }

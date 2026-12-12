@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::Path;
 
 /// Current on-disk schema version. Bump it and add a step to [`migrate`] when the format changes.
-pub const SCHEMA_VERSION: u64 = 2;
+pub const SCHEMA_VERSION: u64 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -68,7 +68,7 @@ impl Default for GlobalSettings {
             accent: "#0a84ff".into(),
             autostart: false,
             game_mode: true,
-            pin_to_desktop: false,
+            pin_to_desktop: true,
             experimental_acrylic: false,
             grid_size: 20,
             onboarded: false,
@@ -172,6 +172,7 @@ pub fn migrate(mut doc: Value, from: u64) -> Result<Value, String> {
         doc = match version {
             0 => migrate_v0_to_v1(doc),
             1 => migrate_v1_to_v2(doc),
+            2 => migrate_v2_to_v3(doc),
             v => return Err(format!("no migration from version {v}")),
         };
         version += 1;
@@ -236,6 +237,17 @@ fn migrate_v1_to_v2(doc: Value) -> Value {
         }
     }
     obj.insert("schemaVersion".into(), Value::from(2));
+    Value::Object(obj)
+}
+
+/// v2 -> v3: "pin to desktop" (survive Win+D) becomes the default. Up to v2 the setting
+/// existed but had no effect, so a stored `false` was never a real choice: turn it on.
+fn migrate_v2_to_v3(doc: Value) -> Value {
+    let mut obj = doc.as_object().cloned().unwrap_or_default();
+    if let Some(Value::Object(global)) = obj.get_mut("global") {
+        global.insert("pinToDesktop".into(), Value::Bool(true));
+    }
+    obj.insert("schemaVersion".into(), Value::from(3));
     Value::Object(obj)
 }
 
@@ -362,6 +374,16 @@ mod tests {
         assert!(migrated);
         assert_eq!(c.instances[0].monitor, None);
         assert_eq!(c.instances[0].scale, 1.0);
+    }
+
+    #[test]
+    fn migrates_v2_pin_default() {
+        let text = json!({ "schemaVersion": 2, "global": { "pinToDesktop": false } }).to_string();
+        let (c, migrated) = parse(&text).unwrap();
+        assert!(migrated);
+        assert!(c.global.pin_to_desktop);
+        let v3 = json!({ "schemaVersion": 3, "global": { "pinToDesktop": false } }).to_string();
+        assert!(!parse(&v3).unwrap().0.global.pin_to_desktop);
     }
 
     #[test]
