@@ -26,6 +26,7 @@
     "allow-reminders-upsert",
     "allow-reminders-delete",
     "allow-reminders-snooze",
+    "allow-reminders-dismiss",
     "allow-quick-call"
   ]
 }

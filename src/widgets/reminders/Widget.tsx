@@ -3,7 +3,15 @@ import { subscribe } from "../../core/api";
 import { useClock } from "../../core/hooks";
 import { fromLocalInput, toLocalInput } from "../../core/time";
 import type { WidgetProps } from "../../core/widget";
-import { deleteReminder, listReminders, saveReminder, snoozeReminder, type Recurrence, type Reminder } from "./api";
+import {
+  deleteReminder,
+  dismissReminder,
+  listReminders,
+  saveReminder,
+  snoozeReminder,
+  type Recurrence,
+  type Reminder,
+} from "./api";
 import { defaultDue, nextFire, parseWallClock, RECURRENCE_LABEL, toWallClock, whenLabel } from "./format";
 import type manifest from "./manifest";
 import "./style.css";
@@ -33,17 +41,25 @@ export default function Reminders({ settings, active }: WidgetProps<typeof manif
   useEffect(() => {
     const offChanged = subscribe("reminder://changed", setList);
     const offDue = subscribe("reminder://due", (r) => setDue((d) => [...d.filter((x) => x.id !== r.id), r]));
+    // Handled elsewhere (toast button or another reminders widget): drop the banner.
+    const offDismissed = subscribe("reminder://dismissed", (id) => setDue((d) => d.filter((x) => x.id !== id)));
     void listReminders().then(setList);
     return () => {
       offChanged();
       offDue();
+      offDismissed();
     };
   }, []);
 
-  const dismiss = (id: string) => setDue((d) => d.filter((x) => x.id !== id));
+  const drop = (id: string) => setDue((d) => d.filter((x) => x.id !== id));
+  // Rust closes the toast and broadcasts "reminder://dismissed" to every widget.
+  const dismiss = (id: string) => {
+    drop(id);
+    void dismissReminder(id);
+  };
   const snooze = (id: string, minutes: number) => {
+    drop(id);
     void snoozeReminder(id, minutes);
-    dismiss(id);
   };
 
   const submit = async (e: Event) => {

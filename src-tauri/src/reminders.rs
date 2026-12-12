@@ -277,6 +277,7 @@ pub fn handle_toast_action(app: &AppHandle, args: &str) {
                 let _ = snooze_by_id(app, id, m);
             }
         }
+        (Some("dismiss"), Some(id), _) => acknowledge(app, id),
         (Some("open"), _, _) => {
             let _ = crate::wm::open_manager(app, Some("widgets"), None);
         }
@@ -296,7 +297,17 @@ fn snooze_by_id(app: &AppHandle, id: &str, minutes: i64) -> Result<(), String> {
             Ok(())
         }
         None => Err("unknown reminder".to_string()),
-    })
+    })?;
+    acknowledge(app, id);
+    Ok(())
+}
+
+/// A fired reminder was handled (OK or snooze), from a toast or from a widget: close its
+/// toast if still shown and tell every reminders widget to drop its banner.
+fn acknowledge(app: &AppHandle, id: &str) {
+    #[cfg(windows)]
+    app.state::<Reminders>().toasts.hide(id);
+    let _ = app.emit("reminder://dismissed", id);
 }
 
 #[tauri::command]
@@ -327,6 +338,11 @@ pub fn reminders_upsert(app: AppHandle, mut reminder: Reminder) -> Result<Remind
 pub fn reminders_delete(app: AppHandle, id: String) {
     let svc = app.state::<Reminders>();
     svc.mutate(&app, |l| l.retain(|r| r.id != id));
+}
+
+#[tauri::command]
+pub fn reminders_dismiss(app: AppHandle, id: String) {
+    acknowledge(&app, &id);
 }
 
 #[tauri::command]
@@ -395,6 +411,21 @@ mod toast {
                 .unwrap_or_else(|e| e.into_inner())
                 .insert(r.id.clone(), toast);
             Ok(())
+        }
+    }
+
+    impl Toasts {
+        /// Remove a reminder's toast from screen and Action Center, if we still hold it.
+        pub fn hide(&self, id: &str) {
+            let toast = self.0.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+            let Some(toast) = toast else { return };
+            let hidden = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(
+                crate::platform::AUMID,
+            ))
+            .and_then(|n| n.Hide(&toast));
+            if let Err(e) = hidden {
+                log::debug!("toast hide: {e}");
+            }
         }
     }
 

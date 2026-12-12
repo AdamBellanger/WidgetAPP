@@ -20,6 +20,7 @@ const COMMANDS: &[&str] = &[
     "reminders_upsert",
     "reminders_delete",
     "reminders_snooze",
+    "reminders_dismiss",
     "quick_call",
 ];
 

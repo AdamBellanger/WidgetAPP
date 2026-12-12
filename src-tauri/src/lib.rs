@@ -149,6 +149,7 @@ pub fn run() {
             reminders::reminders_upsert,
             reminders::reminders_delete,
             reminders::reminders_snooze,
+            reminders::reminders_dismiss,
             calls::quick_call,
         ])
         .setup(setup)
