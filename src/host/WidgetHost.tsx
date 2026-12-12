@@ -45,7 +45,7 @@ export function WidgetHost({ instanceId }: { instanceId: string }) {
   useEffect(() => {
     if (!config) return;
     applyTheme(config.global, appearance);
-    document.documentElement.dataset.acrylic = String(config.global.experimentalAcrylic);
+    document.documentElement.dataset.glass = String(config.global.translucent);
   }, [config, appearance, systemThemeTick]);
 
   useEffect(() => {

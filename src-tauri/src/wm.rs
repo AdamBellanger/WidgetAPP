@@ -89,11 +89,6 @@ fn with_debug_args<R: tauri::Runtime, M: Manager<R>>(
     }
 }
 
-fn acrylic() -> tauri::utils::config::WindowEffectsConfig {
-    use tauri::window::{Effect, EffectsBuilder};
-    EffectsBuilder::new().effect(Effect::Acrylic).build()
-}
-
 pub fn spawn_widget(
     app: &AppHandle,
     inst: &Instance,
@@ -105,7 +100,7 @@ pub fn spawn_widget(
     }
     let url = WebviewUrl::App(format!("index.html?instance={}", inst.id).into());
     let topmost = debug_topmost();
-    let mut builder = with_debug_args(WebviewWindowBuilder::new(app, &label, url))
+    let builder = with_debug_args(WebviewWindowBuilder::new(app, &label, url))
         .title("DeskWidgets")
         .transparent(true)
         .decorations(false)
@@ -118,11 +113,9 @@ pub fn spawn_widget(
         .minimizable(false)
         .focused(false)
         .visible(false);
-    if global.experimental_acrylic {
-        builder = builder.effects(acrylic());
-    }
     let win = builder.build()?;
     platform::style_widget_window(&win);
+    platform::set_glass(&win, global.translucent);
     place(app, &win, inst);
     if app.state::<AppState>().runtime().widgets_visible() {
         win.show()?;
@@ -179,9 +172,9 @@ pub fn apply_visibility(app: &AppHandle) {
     }
 }
 
-pub fn apply_acrylic(app: &AppHandle, enabled: bool) {
+pub fn apply_glass(app: &AppHandle, enabled: bool) {
     for w in widget_windows(app) {
-        let _ = w.set_effects(enabled.then(acrylic));
+        platform::set_glass(&w, enabled);
     }
 }
 
@@ -244,7 +237,7 @@ pub fn new_slot(app: &AppHandle, w: f64, h: f64) -> (Option<String>, Rect, f64) 
         })
         .map(|i| Rect::new(i.x, i.y, i.w, i.h))
         .collect();
-    let slot = layout::find_free_slot(mon, &taken, w, h, cfg.global.grid_size as f64);
+    let slot = layout::find_free_slot(mon, &taken, w, h, (cfg.global.grid_size as f64).max(20.0));
     (Some(mon.name.clone()), slot, mon.scale)
 }
 

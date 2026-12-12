@@ -11,7 +11,7 @@ use std::io::Write;
 use std::path::Path;
 
 /// Current on-disk schema version. Bump it and add a step to [`migrate`] when the format changes.
-pub const SCHEMA_VERSION: u64 = 3;
+pub const SCHEMA_VERSION: u64 = 4;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -51,11 +51,11 @@ pub struct GlobalSettings {
     pub autostart: bool,
     /// Hide and suspend widgets while a fullscreen app is in the foreground.
     pub game_mode: bool,
-    /// Re-parent widgets into the desktop layer so they survive "Show desktop" (Win+D).
+    /// Keep widgets visible through "Show desktop" (Win+D).
     pub pin_to_desktop: bool,
-    /// Experimental: real acrylic blur behind widget windows.
-    pub experimental_acrylic: bool,
-    /// Snap grid in logical pixels used in edit mode.
+    /// Translucent glass: blurred backdrop behind widgets (Windows composition).
+    pub translucent: bool,
+    /// Snap grid in logical pixels when moving or resizing; 0 places widgets freely.
     pub grid_size: u32,
     /// Whether the first-run sample layout was created.
     pub onboarded: bool,
@@ -69,8 +69,8 @@ impl Default for GlobalSettings {
             autostart: false,
             game_mode: true,
             pin_to_desktop: true,
-            experimental_acrylic: false,
-            grid_size: 20,
+            translucent: true,
+            grid_size: 0,
             onboarded: false,
         }
     }
@@ -173,6 +173,7 @@ pub fn migrate(mut doc: Value, from: u64) -> Result<Value, String> {
             0 => migrate_v0_to_v1(doc),
             1 => migrate_v1_to_v2(doc),
             2 => migrate_v2_to_v3(doc),
+            3 => migrate_v3_to_v4(doc),
             v => return Err(format!("no migration from version {v}")),
         };
         version += 1;
@@ -248,6 +249,21 @@ fn migrate_v2_to_v3(doc: Value) -> Value {
         global.insert("pinToDesktop".into(), Value::Bool(true));
     }
     obj.insert("schemaVersion".into(), Value::from(3));
+    Value::Object(obj)
+}
+
+/// v3 -> v4: the experimental acrylic effect becomes the default translucent glass, and
+/// widgets move freely (the old 20 px default grid is dropped; a custom grid is kept).
+fn migrate_v3_to_v4(doc: Value) -> Value {
+    let mut obj = doc.as_object().cloned().unwrap_or_default();
+    if let Some(Value::Object(global)) = obj.get_mut("global") {
+        global.remove("experimentalAcrylic");
+        global.insert("translucent".into(), Value::Bool(true));
+        if global.get("gridSize").and_then(Value::as_u64) == Some(20) {
+            global.insert("gridSize".into(), Value::from(0));
+        }
+    }
+    obj.insert("schemaVersion".into(), Value::from(4));
     Value::Object(obj)
 }
 
@@ -333,7 +349,7 @@ mod tests {
         assert_eq!(c.global.theme, ThemeMode::Dark);
         assert_eq!(c.global.accent, "#ff375f");
         // Missing global fields fall back to defaults.
-        assert_eq!(c.global.grid_size, 20);
+        assert_eq!(c.global.grid_size, 0);
         assert_eq!(c.instances.len(), 1);
         let i = &c.instances[0];
         assert_eq!(i.kind, "clock");
@@ -384,6 +400,16 @@ mod tests {
         assert!(c.global.pin_to_desktop);
         let v3 = json!({ "schemaVersion": 3, "global": { "pinToDesktop": false } }).to_string();
         assert!(!parse(&v3).unwrap().0.global.pin_to_desktop);
+    }
+
+    #[test]
+    fn migrates_v3_glass_and_free_grid() {
+        let v3 = json!({ "schemaVersion": 3, "global": { "experimentalAcrylic": false, "gridSize": 20 } });
+        let (c, migrated) = parse(&v3.to_string()).unwrap();
+        assert!(migrated && c.global.translucent);
+        assert_eq!(c.global.grid_size, 0);
+        let custom = json!({ "schemaVersion": 3, "global": { "gridSize": 40 } });
+        assert_eq!(parse(&custom.to_string()).unwrap().0.global.grid_size, 40);
     }
 
     #[test]

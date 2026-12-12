@@ -29,6 +29,8 @@
   --glass-bottom: 22, 22, 28;
   --glass-alpha-top: 0.93;
   --glass-alpha-bottom: 0.9;
+  --tint-alpha-top: 0.38;
+  --tint-alpha-bottom: 0.48;
   --inner-border: rgba(255, 255, 255, 0.14);
   --inner-highlight: rgba(255, 255, 255, 0.07);
   --text: rgba(255, 255, 255, 0.94);
@@ -48,6 +50,8 @@
   --glass-bottom: 236, 236, 242;
   --glass-alpha-top: 0.92;
   --glass-alpha-bottom: 0.88;
+  --tint-alpha-top: 0.42;
+  --tint-alpha-bottom: 0.52;
   --inner-border: rgba(255, 255, 255, 0.7);
   --inner-highlight: rgba(255, 255, 255, 0.55);
   --text: rgba(0, 0, 0, 0.88);

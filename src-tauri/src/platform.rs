@@ -56,6 +56,165 @@ fn style_on_owner_thread(window: &tauri::WebviewWindow) {
     }
 }
 
+/// Turn the real translucent glass (blurred backdrop) on or off for a widget window.
+#[cfg(windows)]
+pub fn set_glass(window: &tauri::WebviewWindow, enabled: bool) {
+    let w = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        let Ok(hwnd) = w.hwnd() else { return };
+        let res = if enabled {
+            backdrop::attach(hwnd)
+        } else {
+            backdrop::detach(hwnd);
+            Ok(())
+        };
+        if let Err(e) = res {
+            log::warn!("glass backdrop unavailable: {e}");
+        }
+    });
+}
+
+#[cfg(not(windows))]
+pub fn set_glass(_window: &tauri::WebviewWindow, _enabled: bool) {}
+
+/// Real acrylic behind a widget: a Windows.UI.Composition visual painted with the host
+/// backdrop brush (the blurred content behind the window, as WinUI acrylic uses), clipped to
+/// an anti-aliased rounded rectangle matching the CSS radius and placed below the WebView.
+/// DWM "system backdrops" fill the whole window rectangle, so they cannot give round corners.
+#[cfg(windows)]
+mod backdrop {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use windows::core::{Interface, Result};
+    use windows::System::DispatcherQueueController;
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_HOSTBACKDROPBRUSH};
+    use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+    use windows::Win32::System::WinRT::{
+        CreateDispatcherQueueController, DispatcherQueueOptions, DQTAT_COM_NONE,
+        DQTYPE_THREAD_CURRENT,
+    };
+    use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
+    use windows::UI::Composition::Desktop::DesktopWindowTarget;
+    use windows::UI::Composition::{CompositionRoundedRectangleGeometry, Compositor};
+    use windows_numerics::Vector2;
+
+    /// CSS `--radius` of the glass surface, in logical pixels.
+    const RADIUS: f32 = 22.0;
+
+    struct Glass {
+        _target: DesktopWindowTarget,
+        geometry: CompositionRoundedRectangleGeometry,
+    }
+
+    struct Ui {
+        _queue: DispatcherQueueController,
+        compositor: Compositor,
+        windows: HashMap<isize, Glass>,
+    }
+
+    thread_local! {
+        // Composition objects are bound to the UI thread that created them.
+        static UI: RefCell<Option<Ui>> = const { RefCell::new(None) };
+    }
+
+    fn ui_init() -> Result<Ui> {
+        let options = DispatcherQueueOptions {
+            dwSize: std::mem::size_of::<DispatcherQueueOptions>() as u32,
+            threadType: DQTYPE_THREAD_CURRENT,
+            apartmentType: DQTAT_COM_NONE,
+        };
+        // SAFETY: called on the UI thread, which runs a message loop.
+        let queue = unsafe { CreateDispatcherQueueController(options)? };
+        Ok(Ui {
+            _queue: queue,
+            compositor: Compositor::new()?,
+            windows: HashMap::new(),
+        })
+    }
+
+    pub fn attach(hwnd: HWND) -> Result<()> {
+        UI.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            if slot.is_none() {
+                *slot = Some(ui_init()?);
+            }
+            let Some(ui) = slot.as_mut() else {
+                return Ok(());
+            };
+            if ui.windows.contains_key(&(hwnd.0 as isize)) {
+                return Ok(());
+            }
+            let on: i32 = 1;
+            // SAFETY: valid hwnd, attribute takes a BOOL.
+            unsafe {
+                DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_USE_HOSTBACKDROPBRUSH,
+                    std::ptr::from_ref(&on).cast(),
+                    4,
+                )?;
+            }
+            let c = &ui.compositor;
+            let interop: ICompositorDesktopInterop = c.cast()?;
+            // SAFETY: hwnd is a live top-level window of this thread.
+            let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, false)? };
+            let visual = c.CreateSpriteVisual()?;
+            visual.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
+            visual.SetBrush(&c.CreateHostBackdropBrush()?)?;
+            let geometry = c.CreateRoundedRectangleGeometry()?;
+            visual.SetClip(&c.CreateGeometricClipWithGeometry(&geometry)?)?;
+            target.SetRoot(&visual)?;
+            let glass = Glass {
+                _target: target,
+                geometry,
+            };
+            fit(hwnd, &glass)?;
+            ui.windows.insert(hwnd.0 as isize, glass);
+            Ok(())
+        })
+    }
+
+    pub fn detach(hwnd: HWND) {
+        UI.with(|cell| {
+            if let Some(ui) = cell.borrow_mut().as_mut() {
+                ui.windows.remove(&(hwnd.0 as isize));
+            }
+        });
+    }
+
+    /// Keep the rounded clip in step with the window size and DPI (called on WM_SIZE).
+    pub fn resized(hwnd: HWND) {
+        UI.with(|cell| {
+            if let Some(ui) = cell.borrow().as_ref() {
+                if let Some(g) = ui.windows.get(&(hwnd.0 as isize)) {
+                    let _ = fit(hwnd, g);
+                }
+            }
+        });
+    }
+
+    fn fit(hwnd: HWND, g: &Glass) -> Result<()> {
+        let mut r = RECT::default();
+        // SAFETY: plain queries on a live window.
+        let dpi = unsafe {
+            GetClientRect(hwnd, &mut r)?;
+            GetDpiForWindow(hwnd)
+        };
+        let scale = if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 };
+        let radius = RADIUS * scale;
+        g.geometry.SetSize(Vector2 {
+            X: (r.right - r.left) as f32,
+            Y: (r.bottom - r.top) as f32,
+        })?;
+        g.geometry.SetCornerRadius(Vector2 {
+            X: radius,
+            Y: radius,
+        })
+    }
+}
+
 #[cfg(windows)]
 const WIDGET_SUBCLASS_ID: usize = 0xD35C;
 
@@ -70,8 +229,12 @@ unsafe extern "system" fn widget_subclass_proc(
 ) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::UI::Shell::DefSubclassProc;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, STYLESTRUCT, WM_STYLECHANGING, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+        GWL_EXSTYLE, STYLESTRUCT, WM_DPICHANGED, WM_SIZE, WM_STYLECHANGING, WS_EX_APPWINDOW,
+        WS_EX_TOOLWINDOW,
     };
+    if msg == WM_SIZE || msg == WM_DPICHANGED {
+        backdrop::resized(hwnd);
+    }
     if msg == WM_STYLECHANGING && wparam.0 as i32 == GWL_EXSTYLE.0 {
         // SAFETY: for WM_STYLECHANGING, lparam points to a writable STYLESTRUCT.
         let st = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };

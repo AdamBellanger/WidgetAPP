@@ -8,7 +8,7 @@ export interface GlobalSettings {
   autostart: boolean;
   gameMode: boolean;
   pinToDesktop: boolean;
-  experimentalAcrylic: boolean;
+  translucent: boolean;
   gridSize: number;
   onboarded: boolean;
 }

@@ -156,7 +156,7 @@ pub fn update_instance_settings(
 
 #[tauri::command]
 pub fn update_global(app: AppHandle, global: GlobalSettings) -> CmdResult<()> {
-    if global.grid_size == 0 || global.grid_size > 200 {
+    if global.grid_size > 200 {
         return Err("invalid grid size".into());
     }
     let st = app.state::<AppState>();
@@ -167,8 +167,8 @@ pub fn update_global(app: AppHandle, global: GlobalSettings) -> CmdResult<()> {
     if before.autostart != global.autostart {
         crate::set_autostart(&app, global.autostart);
     }
-    if before.experimental_acrylic != global.experimental_acrylic {
-        wm::apply_acrylic(&app, global.experimental_acrylic);
+    if before.translucent != global.translucent {
+        wm::apply_glass(&app, global.translucent);
     }
     if before.pin_to_desktop != global.pin_to_desktop {
         wm::apply_pin(&app, global.pin_to_desktop);

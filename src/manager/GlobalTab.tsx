@@ -35,6 +35,18 @@ export function GlobalTab({ config, runtime }: { config: Config; runtime: Runtim
           <span class="row-label">Couleur d'accent</span>
           <ColorPicker value={g.accent} onPick={(v) => set("accent", v)} />
         </div>
+        <label class="row">
+          <span class="row-label">
+            Verre translucide
+            <span class="hint">Flou de l'arrière-plan derrière chaque widget, comme sur macOS</span>
+          </span>
+          <input
+            type="checkbox"
+            class="switch"
+            checked={g.translucent}
+            onChange={(e) => set("translucent", e.currentTarget.checked)}
+          />
+        </label>
       </div>
 
       <h3>Bureau</h3>
@@ -63,18 +75,18 @@ export function GlobalTab({ config, runtime }: { config: Config; runtime: Runtim
         <label class="row">
           <span class="row-label">
             Grille magnétique
-            <span class="hint">Pas d'aimantation en mode édition</span>
+            <span class="hint">Aimantation des widgets déplacés · « Libre » pour les placer au pixel près</span>
           </span>
           <span class="range">
             <input
               type="range"
-              min={5}
+              min={0}
               max={60}
               step={5}
               value={g.gridSize}
               onChange={(e) => set("gridSize", Number(e.currentTarget.value))}
             />
-            <output>{g.gridSize} px</output>
+            <output>{g.gridSize === 0 ? "Libre" : `${g.gridSize} px`}</output>
           </span>
         </label>
         <label class="row">
@@ -112,22 +124,6 @@ export function GlobalTab({ config, runtime }: { config: Config; runtime: Runtim
             class="switch"
             checked={g.gameMode}
             onChange={(e) => set("gameMode", e.currentTarget.checked)}
-          />
-        </label>
-      </div>
-
-      <h3>Expérimental</h3>
-      <div class="form">
-        <label class="row">
-          <span class="row-label">
-            Flou acrylique réel
-            <span class="hint">Effet Windows derrière les widgets. Voir docs/DECISIONS.md pour les limites.</span>
-          </span>
-          <input
-            type="checkbox"
-            class="switch"
-            checked={g.experimentalAcrylic}
-            onChange={(e) => set("experimentalAcrylic", e.currentTarget.checked)}
           />
         </label>
       </div>

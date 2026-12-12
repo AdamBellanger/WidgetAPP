@@ -39,10 +39,11 @@ body {
   animation: surface-in var(--dur-slow) var(--ease) both;
 }
 
-/* With real acrylic behind the window, let it show through a lighter tint. */
-:root[data-acrylic="true"] .surface {
-  --glass-alpha-top: 0.35;
-  --glass-alpha-bottom: 0.25;
+/* Translucent glass: Rust paints the blurred backdrop behind the window (rounded to
+   --radius); the surface becomes a light tint over it, like macOS widgets. */
+:root[data-glass="true"] .surface {
+  --glass-alpha-top: var(--tint-alpha-top);
+  --glass-alpha-bottom: var(--tint-alpha-bottom);
 }
 
 @keyframes surface-in {
