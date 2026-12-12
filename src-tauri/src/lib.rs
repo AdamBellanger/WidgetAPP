@@ -17,25 +17,37 @@ mod wm;
 
 use state::{AppState, Paths};
 use tauri::{AppHandle, Manager, RunEvent};
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 const EDIT_SHORTCUT: &str = "ctrl+alt+e";
 
-pub(crate) fn set_autostart(app: &AppHandle, enabled: bool) {
-    let launcher = app.autolaunch();
-    let current = launcher.is_enabled().unwrap_or(false);
-    if current == enabled {
-        return;
+pub(crate) fn set_autostart(_app: &AppHandle, enabled: bool) {
+    if let Err(e) = apply_autostart(enabled) {
+        log::error!("autostart update failed: {e}");
     }
-    let res = if enabled {
+}
+
+/// "Start with Windows" for the current user only (HKCU Run key). The autostart plugin
+/// picks HKLM (all users) when the process is elevated, which a per-user app must not do.
+fn apply_autostart(enabled: bool) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe = exe.to_string_lossy();
+    let launcher = auto_launch::AutoLaunchBuilder::new()
+        .set_app_name("DeskWidgets")
+        .set_app_path(exe.trim_start_matches(r"\\?\"))
+        .set_args(&["--autostart"])
+        .set_windows_enable_mode(auto_launch::WindowsEnableMode::CurrentUser)
+        .build()
+        .map_err(|e| e.to_string())?;
+    if launcher.is_enabled().unwrap_or(false) == enabled {
+        return Ok(());
+    }
+    if enabled {
         launcher.enable()
     } else {
         launcher.disable()
-    };
-    if let Err(e) = res {
-        log::error!("autostart update failed: {e}");
     }
+    .map_err(|e| e.to_string())
 }
 
 /// Toasts need a registered AppUserModelId with an icon file on disk.
@@ -111,10 +123,6 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             let _ = wm::open_manager(app, None, None);
         }))
-        .plugin(tauri_plugin_autostart::init(
-            MacosLauncher::LaunchAgent,
-            Some(vec!["--autostart"]),
-        ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(
