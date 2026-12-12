@@ -16,14 +16,34 @@ export interface MediaState {
   updatedAtMs: number;
 }
 
+/** An Apple Music album played earlier, offered again when nothing plays. */
+export interface RecentItem {
+  album: string;
+  artist: string;
+  artwork: string | null;
+  url: string | null;
+  pageTitle: string | null;
+  playedAtMs: number;
+}
+
 declare module "../../core/api" {
   interface AppEvents {
     "media://changed": MediaState;
+    "media://recent": RecentItem[];
   }
 }
 
 export const getMedia = () => invoke<MediaState>("media_get");
 export const mediaControl = (action: "toggle" | "next" | "previous") => invoke<boolean>("media_control", { action });
+export const getRecent = () => invoke<RecentItem[]>("media_recent");
+/** Starts Apple Music if needed, opens the album and presses Play (takes a few seconds). */
+export const playRecent = (index: number, minimize: boolean) => invoke<null>("media_play_recent", { index, minimize });
+export const openAppleMusic = () => invoke<null>("media_open_app");
+
+/** Text of a rejected command, whatever shape it took. */
+export function errorText(e: unknown): string {
+  return typeof e === "string" ? e : e instanceof Error ? e.message : "Erreur inconnue";
+}
 
 /** Current position, extrapolated from the last timeline update while playing. */
 export function currentPosition(s: MediaState, nowMs: number): number {

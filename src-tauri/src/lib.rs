@@ -1,4 +1,5 @@
 mod actions;
+mod applemusic;
 mod calls;
 mod commands;
 mod config;
@@ -87,7 +88,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let autostart = config.global.autostart;
     app.manage(AppState::new(paths, config));
     app.manage(system::SysMonitor::default());
-    app.manage(media::MediaService::default());
+    app.manage(media::MediaService::new(
+        root.join("cache").join("media-recent.json"),
+    ));
     app.manage(reminders::Reminders::load(root.join("reminders.json")));
     register_toasts(&root);
     app.manage(weather::WeatherService::new(
@@ -152,6 +155,9 @@ pub fn run() {
             weather::weather_get,
             media::media_get,
             media::media_control,
+            media::media_recent,
+            media::media_play_recent,
+            media::media_open_app,
             reminders::reminders_list,
             reminders::reminders_upsert,
             reminders::reminders_delete,

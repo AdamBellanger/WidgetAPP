@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentPosition, sourceName, type MediaState } from "./api";
+import { currentPosition, errorText, sourceName, type MediaState } from "./api";
 
 const base: MediaState = {
   available: true,
@@ -30,5 +30,13 @@ describe("music helpers", () => {
     expect(sourceName("MSEdge")).toBe("Microsoft Edge");
     expect(sourceName("SomeVendor.CoolPlayer_abcdefghijklm!App")).toBe("SomeVendor.CoolPlayer");
     expect(sourceName("C:\\Apps\\tunes.exe")).toBe("tunes");
+  });
+});
+
+describe("errorText", () => {
+  it("reads command errors of any shape", () => {
+    expect(errorText("Album introuvable")).toBe("Album introuvable");
+    expect(errorText(new Error("boom"))).toBe("boom");
+    expect(errorText(42)).toBe("Erreur inconnue");
   });
 });

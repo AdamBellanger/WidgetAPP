@@ -3,11 +3,58 @@
 //! Event driven: we subscribe to session changes and to the current session's media,
 //! playback and timeline events, and push `media://changed` to the webviews. Nothing polls.
 
-use serde::Serialize;
+use crate::applemusic;
+use crate::config::write_atomic;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const EV_MEDIA: &str = "media://changed";
+pub const EV_RECENT: &str = "media://recent";
+/// Albums remembered for the "recently played" list.
+pub const MAX_RECENT: usize = 6;
+const SEARCH_URL: &str = "https://itunes.apple.com/search";
+
+/// An album played in Apple Music, kept so the widget can offer it again when nothing plays.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RecentItem {
+    pub album: String,
+    pub artist: String,
+    pub artwork: Option<String>,
+    /// Apple Music catalogue page, resolved on first play and then reused.
+    pub url: Option<String>,
+    /// Album title as the catalogue (and so the Apple Music page) spells it.
+    pub page_title: Option<String>,
+    pub played_at_ms: i64,
+}
+
+fn same_album(a: &RecentItem, b: &RecentItem) -> bool {
+    a.album.eq_ignore_ascii_case(&b.album) && a.artist.eq_ignore_ascii_case(&b.artist)
+}
+
+/// Put `item` first (merging with an earlier entry for the same album). Returns whether the list
+/// changed in a way worth saving: a new album, a new order or new artwork.
+pub fn remember(list: &mut Vec<RecentItem>, mut item: RecentItem) -> bool {
+    if let Some(i) = list.iter().position(|x| same_album(x, &item)) {
+        let old = list.remove(i);
+        let unchanged = i == 0 && (item.artwork.is_none() || item.artwork == old.artwork);
+        if item.artwork.is_none() {
+            item.artwork = old.artwork;
+        }
+        item.url = old.url;
+        item.page_title = old.page_title;
+        if unchanged {
+            item.played_at_ms = old.played_at_ms;
+            list.insert(0, item);
+            return false;
+        }
+    }
+    list.insert(0, item);
+    list.truncate(MAX_RECENT);
+    true
+}
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -52,9 +99,10 @@ pub fn ticks_to_ms(ticks: i64) -> i64 {
     ticks / 10_000
 }
 
-#[derive(Default)]
 pub struct MediaService {
     inner: Mutex<Inner>,
+    recent_path: PathBuf,
+    client: reqwest::Client,
 }
 
 #[derive(Default)]
@@ -66,9 +114,45 @@ struct Inner {
     state: MediaState,
     /// (title|artist|album) whose artwork is in `state.artwork`.
     art_key: String,
+    recent: Vec<RecentItem>,
 }
 
 impl MediaService {
+    pub fn new(recent_path: PathBuf) -> Self {
+        let recent = std::fs::read(&recent_path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Vec<RecentItem>>(&b).ok())
+            .unwrap_or_default();
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .user_agent(concat!("DeskWidgets/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .unwrap_or_default();
+        Self {
+            inner: Mutex::new(Inner {
+                recent,
+                ..Default::default()
+            }),
+            recent_path,
+            client,
+        }
+    }
+
+    pub fn recent(&self) -> Vec<RecentItem> {
+        self.lock().recent.clone()
+    }
+
+    fn save_recent(&self, list: &[RecentItem]) {
+        match serde_json::to_vec(list) {
+            Ok(bytes) => {
+                if let Err(e) = write_atomic(&self.recent_path, &bytes) {
+                    log::warn!("recent albums not saved: {e}");
+                }
+            }
+            Err(e) => log::warn!("recent albums not serialised: {e}"),
+        }
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -81,6 +165,81 @@ impl MediaService {
 #[tauri::command]
 pub fn media_get(service: tauri::State<'_, MediaService>) -> MediaState {
     service.state()
+}
+
+#[tauri::command]
+pub fn media_recent(service: tauri::State<'_, MediaService>) -> Vec<RecentItem> {
+    service.recent()
+}
+
+/// Find the album's Apple Music page through Apple's public catalogue search.
+async fn resolve(service: &MediaService, item: &RecentItem) -> Result<(String, String), String> {
+    let term = format!("{} {}", item.artist, item.album);
+    let country = applemusic::store_country();
+    let resp = service
+        .client
+        .get(SEARCH_URL)
+        .query(&[
+            ("term", term.as_str()),
+            ("media", "music"),
+            ("entity", "album"),
+            ("limit", "10"),
+            ("country", country.as_str()),
+        ])
+        .send()
+        .await
+        .map_err(|_| "Recherche Apple Music impossible (hors ligne ?)".to_string())?;
+    let body: applemusic::SearchResponse = resp
+        .json()
+        .await
+        .map_err(|_| "Réponse Apple Music inattendue".to_string())?;
+    let found = applemusic::pick_album(&body.results, &item.album, &item.artist)
+        .ok_or_else(|| "Album introuvable dans Apple Music".to_string())?;
+    Ok((
+        found.collection_view_url.clone(),
+        found.collection_name.clone(),
+    ))
+}
+
+/// Play a recently played album: start Apple Music if needed, open the album and press Play.
+#[tauri::command]
+pub async fn media_play_recent(app: AppHandle, index: usize, minimize: bool) -> Result<(), String> {
+    let service = app.state::<MediaService>();
+    let item = service
+        .recent()
+        .get(index)
+        .cloned()
+        .ok_or_else(|| "Album inconnu".to_string())?;
+    let (url, page_title) = match (&item.url, &item.page_title) {
+        (Some(u), Some(t)) => (u.clone(), t.clone()),
+        _ => {
+            let (u, t) = resolve(&service, &item).await?;
+            let list = {
+                let mut g = service.lock();
+                if let Some(x) = g.recent.iter_mut().find(|x| same_album(x, &item)) {
+                    x.url = Some(u.clone());
+                    x.page_title = Some(t.clone());
+                }
+                g.recent.clone()
+            };
+            service.save_recent(&list);
+            (u, t)
+        }
+    };
+    let link = applemusic::app_link(&url).ok_or_else(|| "Lien Apple Music invalide".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        applemusic::open_and_play(&link, &page_title, minimize)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Open Apple Music without playing anything.
+#[tauri::command]
+pub async fn media_open_app() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(applemusic::open_app)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -128,16 +287,38 @@ pub fn start(app: AppHandle) {
     let _ = app;
 }
 
+/// Only Apple Music can be started again from the widget, so only its albums are remembered.
+fn is_apple_music(source: &str) -> bool {
+    source.to_ascii_lowercase().contains("applemusic")
+}
+
 fn publish(app: &AppHandle, next: MediaState) {
-    let changed = {
-        let svc = app.state::<MediaService>();
+    let svc = app.state::<MediaService>();
+    let (changed, recent) = {
         let mut g = svc.lock();
         let changed = g.state != next;
         g.state = next.clone();
-        changed
+        let recent =
+            (changed && next.playing && !next.album.is_empty() && is_apple_music(&next.source))
+                .then(|| {
+                    let item = RecentItem {
+                        album: next.album.clone(),
+                        artist: next.artist.clone(),
+                        artwork: next.artwork.clone(),
+                        played_at_ms: chrono::Utc::now().timestamp_millis(),
+                        ..Default::default()
+                    };
+                    remember(&mut g.recent, item).then(|| g.recent.clone())
+                })
+                .flatten();
+        (changed, recent)
     };
     if changed {
         let _ = app.emit(EV_MEDIA, next);
+    }
+    if let Some(list) = recent {
+        svc.save_recent(&list);
+        let _ = app.emit(EV_RECENT, list);
     }
 }
 
@@ -338,6 +519,40 @@ mod tests {
         // A real album wins over the heuristic.
         assert_eq!(s("A — B", "C"), ("A — B".into(), "C".into()));
         assert_eq!(s("Solo", ""), ("Solo".into(), String::new()));
+    }
+
+    fn item(album: &str, art: Option<&str>) -> RecentItem {
+        RecentItem {
+            album: album.into(),
+            artist: "A".into(),
+            artwork: art.map(Into::into),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn remembers_recent_albums() {
+        let mut list = Vec::new();
+        assert!(remember(&mut list, item("One", None)));
+        // Same album again, nothing new: no save.
+        assert!(!remember(&mut list, item("one", None)));
+        // Artwork arrives later: saved, and kept when a later event has none.
+        assert!(remember(&mut list, item("One", Some("data:x"))));
+        assert!(remember(&mut list, item("Two", None)));
+        assert!(remember(&mut list, item("One", None)));
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].album, "One");
+        assert_eq!(list[0].artwork.as_deref(), Some("data:x"));
+        // The resolved page survives being played again.
+        list[0].url = Some("https://music.apple.com/x".into());
+        assert!(remember(&mut list, item("Two", None)));
+        assert!(remember(&mut list, item("One", None)));
+        assert_eq!(list[0].url.as_deref(), Some("https://music.apple.com/x"));
+        for i in 0..10 {
+            remember(&mut list, item(&format!("N{i}"), None));
+        }
+        assert_eq!(list.len(), MAX_RECENT);
+        assert_eq!(list[0].album, "N9");
     }
 
     #[test]

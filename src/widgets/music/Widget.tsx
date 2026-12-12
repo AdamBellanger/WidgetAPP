@@ -3,30 +3,125 @@ import { subscribe } from "../../core/api";
 import { useClock } from "../../core/hooks";
 import { formatDuration } from "../../core/time";
 import type { WidgetProps } from "../../core/widget";
-import { currentPosition, getMedia, mediaControl, sourceName, type MediaState } from "./api";
+import {
+  currentPosition,
+  errorText,
+  getMedia,
+  getRecent,
+  mediaControl,
+  openAppleMusic,
+  playRecent,
+  sourceName,
+  type MediaState,
+  type RecentItem,
+} from "./api";
 import type manifest from "./manifest";
 import "./style.css";
 
+type Settings = WidgetProps<typeof manifest.settings>["settings"];
+
+/** Nothing plays: offer the albums played last in Apple Music, like the macOS widget. */
+function Recent({ recent, settings }: { recent: RecentItem[]; settings: Settings }) {
+  const [busy, setBusy] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  const play = (index: number) => {
+    if (busy !== null) return;
+    setBusy(index);
+    setError(null);
+    playRecent(index, settings.minimizePlayer)
+      .catch((e: unknown) => setError(errorText(e)))
+      .finally(() => setBusy(null));
+  };
+
+  const first = recent[0];
+  if (!first) {
+    return (
+      <div class="music idle">
+        <span class="icon note">{"\uE8D6"}</span>
+        <span>Aucune lecture en cours</span>
+        <span class="hint">Vos albums écoutés dans Apple Music apparaîtront ici.</span>
+        <button class="btn pill" onClick={() => void openAppleMusic().catch((e: unknown) => setError(errorText(e)))}>
+          Ouvrir Apple Music
+        </button>
+        {error && <span class="error">{error}</span>}
+      </div>
+    );
+  }
+
+  return (
+    <div class="music recent">
+      {settings.artworkBackground && first.artwork && (
+        <img class="backdrop" src={first.artwork} alt="" aria-hidden="true" />
+      )}
+      <div class="row">
+        <button class="artwork big" title={`Écouter ${first.album}`} onClick={() => play(0)}>
+          {first.artwork ? <img src={first.artwork} alt={first.album} /> : <span class="icon">{"\uE8D6"}</span>}
+        </button>
+        <div class="meta">
+          <span class="source">Récemment écouté</span>
+          <span class="title" title={first.album}>
+            {first.album}
+          </span>
+          <span class="artist" title={first.artist}>
+            {first.artist}
+          </span>
+          <div class="actions">
+            <button class="btn pill play-recent" disabled={busy !== null} onClick={() => play(0)}>
+              {busy === null ? (
+                <>
+                  <span class="icon">{"\uE768"}</span> Écouter
+                </>
+              ) : (
+                "Ouverture…"
+              )}
+            </button>
+            {recent.slice(1, 4).map((r, i) => (
+              <button
+                key={`${r.artist}|${r.album}`}
+                class={`tile${busy === i + 1 ? " busy" : ""}`}
+                title={`${r.album} — ${r.artist}`}
+                disabled={busy !== null}
+                onClick={() => play(i + 1)}
+              >
+                {r.artwork ? <img src={r.artwork} alt={r.album} /> : <span class="icon">{"\uE8D6"}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {error && <span class="error">{error}</span>}
+    </div>
+  );
+}
+
 export default function Music({ settings, active }: WidgetProps<typeof manifest.settings>) {
   const [media, setMedia] = useState<MediaState | null>(null);
+  const [recent, setRecent] = useState<RecentItem[]>([]);
 
   // Event driven: Rust pushes every change; we only fetch once on mount.
   useEffect(() => {
-    const off = subscribe("media://changed", setMedia);
+    const offMedia = subscribe("media://changed", setMedia);
+    const offRecent = subscribe("media://recent", setRecent);
     void getMedia().then(setMedia);
-    return off;
+    void getRecent().then(setRecent);
+    return () => {
+      offMedia();
+      offRecent();
+    };
   }, []);
 
   // The progress text needs a 1 s tick, but only while something plays and we are visible.
   const now = useClock("second", active && media?.playing === true);
 
   if (!media?.available) {
-    return (
-      <div class="music idle">
-        <span class="icon note">{"\uE8D6"}</span>
-        <span>Aucune lecture en cours</span>
-      </div>
-    );
+    return <Recent recent={recent} settings={settings} />;
   }
 
   const pos = currentPosition(media, now.getTime());

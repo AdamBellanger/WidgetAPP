@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-media-recent"
+description = "Enables the media_recent command without any pre-configured scope."
+commands.allow = ["media_recent"]
+
+[[permission]]
+identifier = "deny-media-recent"
+description = "Denies the media_recent command without any pre-configured scope."
+commands.deny = ["media_recent"]

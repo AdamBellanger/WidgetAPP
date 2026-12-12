@@ -20,6 +20,101 @@
   font-size: 26px;
   color: var(--accent);
 }
+.music.idle {
+  gap: 4px;
+  text-align: center;
+}
+.music.idle .hint {
+  font-size: 0.82em;
+}
+.music .error {
+  font-size: 0.75em;
+  color: var(--danger, #ff6b6b);
+  text-align: center;
+}
+.music .btn.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--fill-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+.music .btn.pill:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+.music .btn.pill:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.music .btn.pill .icon {
+  font-size: 11px;
+}
+
+/* Recently played (nothing is playing). */
+.music.recent {
+  justify-content: center;
+}
+.music.recent .artwork.big {
+  width: min(100px, 72cqh);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.music.recent .artwork.big:hover {
+  transform: scale(1.03);
+}
+.music.recent .meta {
+  gap: 1px;
+}
+.music.recent .actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.music.recent .tile {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--fill-2);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  transition:
+    transform var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease);
+}
+.music.recent .tile:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+.music.recent .tile:disabled:not(.busy) {
+  opacity: 0.5;
+}
+.music.recent .tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@container (max-width: 300px) {
+  .music.recent .tile {
+    display: none;
+  }
+}
 
 /* Static blurred artwork: rendered once, no animation, no continuous cost. */
 .music .backdrop {
