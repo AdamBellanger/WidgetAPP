@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "widget",
+  "description": "Minimal capability for widget windows",
+  "windows": ["w-*"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging"]
+}
