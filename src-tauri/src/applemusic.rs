@@ -97,14 +97,25 @@ pub fn open_app() -> Result<(), String> {
 }
 
 /// Open `link` (an app link from [`app_link`]) in Apple Music and press Play on the page whose
-/// title is `page_title`. Blocking: run it off the async runtime.
+/// title is `page_title`, until `started` reports that the album is playing. Blocking: run it
+/// off the async runtime.
 #[cfg(windows)]
-pub fn open_and_play(link: &str, page_title: &str, minimize: bool) -> Result<(), String> {
-    win::open_and_play(link, page_title, minimize)
+pub fn open_and_play(
+    link: &str,
+    page_title: &str,
+    minimize: bool,
+    started: &dyn Fn() -> bool,
+) -> Result<(), String> {
+    win::open_and_play(link, page_title, minimize, started)
 }
 
 #[cfg(not(windows))]
-pub fn open_and_play(_link: &str, _page_title: &str, _minimize: bool) -> Result<(), String> {
+pub fn open_and_play(
+    _link: &str,
+    _page_title: &str,
+    _minimize: bool,
+    _started: &dyn Fn() -> bool,
+) -> Result<(), String> {
     Err("Apple Music n'est disponible que sous Windows".into())
 }
 
@@ -136,8 +147,10 @@ mod win {
 
     const PLAY_BUTTON: &str = "PlayButtonElement";
     const WINDOW_CLASS: &str = "WinUIDesktopWin32WindowClass";
-    /// How long Apple Music gets to start and load the page.
-    const TIMEOUT: Duration = Duration::from_secs(25);
+    /// How long Apple Music gets to start, load the page and start playing.
+    const TIMEOUT: Duration = Duration::from_secs(40);
+    /// How long playback gets to start after pressing Play before we press again.
+    const PLAY_CHECK: Duration = Duration::from_secs(4);
     /// After this, press Play even if the page title was not found (it may be worded differently).
     const TITLE_GRACE: Duration = Duration::from_secs(10);
 
@@ -266,7 +279,12 @@ mod win {
         }
     }
 
-    pub fn open_and_play(link: &str, page_title: &str, minimize: bool) -> Result<(), String> {
+    pub fn open_and_play(
+        link: &str,
+        page_title: &str,
+        minimize: bool,
+        started: &dyn Fn() -> bool,
+    ) -> Result<(), String> {
         // Minimise afterwards only if the window was not already in use on screen.
         let before = find_window();
         let hide_after = minimize && before.is_none_or(|h| unsafe { IsIconic(h).as_bool() });
@@ -285,14 +303,21 @@ mod win {
             if let Some(hwnd) = find_window() {
                 let force = start.elapsed() > TITLE_GRACE;
                 if let Ok(true) = try_play(&uia, hwnd, page_title, force) {
-                    if hide_after {
-                        // Let playback start before the window goes away.
-                        std::thread::sleep(Duration::from_millis(600));
-                        unsafe {
-                            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+                    // Right after launch Apple Music is still signing in and ignores the button:
+                    // check that playback really started, otherwise press again.
+                    let pressed = Instant::now();
+                    while pressed.elapsed() < PLAY_CHECK {
+                        if started() {
+                            if hide_after {
+                                unsafe {
+                                    let _ = ShowWindow(hwnd, SW_MINIMIZE);
+                                }
+                            }
+                            return Ok(());
                         }
+                        std::thread::sleep(Duration::from_millis(250));
                     }
-                    return Ok(());
+                    continue;
                 }
             }
             std::thread::sleep(Duration::from_millis(300));

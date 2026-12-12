@@ -227,8 +227,14 @@ pub async fn media_play_recent(app: AppHandle, index: usize, minimize: bool) -> 
         }
     };
     let link = applemusic::app_link(&url).ok_or_else(|| "Lien Apple Music invalide".to_string())?;
+    let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        applemusic::open_and_play(&link, &page_title, minimize)
+        // Started once Apple Music reports this album as playing.
+        let started = || {
+            let st = handle.state::<MediaService>().state();
+            st.playing && is_apple_music(&st.source) && st.album.eq_ignore_ascii_case(&item.album)
+        };
+        applemusic::open_and_play(&link, &page_title, minimize, &started)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -372,15 +378,15 @@ mod win {
             let (a, b, c) = (app.clone(), app.clone(), app.clone());
             Ok([
                 session.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
-                    refresh(&a);
+                    refresh(&a, true);
                     Ok(())
                 }))?,
                 session.PlaybackInfoChanged(&TypedEventHandler::new(move |_, _| {
-                    refresh(&b);
+                    refresh(&b, false);
                     Ok(())
                 }))?,
                 session.TimelinePropertiesChanged(&TypedEventHandler::new(move |_, _| {
-                    refresh(&c);
+                    refresh(&c, false);
                     Ok(())
                 }))?,
             ])
@@ -389,10 +395,11 @@ mod win {
             Ok(t) => svc.lock().session = Some((session, t)),
             Err(e) => log::warn!("cannot subscribe to media session: {e}"),
         }
-        refresh(app);
+        refresh(app, true);
     }
 
-    fn refresh(app: &AppHandle) {
+    /// `props_changed`: the media properties (and so maybe the artwork) changed.
+    fn refresh(app: &AppHandle, props_changed: bool) {
         let svc = app.state::<MediaService>();
         let (session, prev) = {
             let g = svc.lock();
@@ -402,7 +409,7 @@ mod win {
             publish(app, MediaState::default());
             return;
         };
-        match read_state(app, &session, &prev) {
+        match read_state(app, &session, &prev, props_changed) {
             Ok(state) => publish(app, state),
             Err(e) => log::debug!("media refresh failed: {e}"),
         }
@@ -412,6 +419,7 @@ mod win {
         app: &AppHandle,
         s: &Session,
         prev: &MediaState,
+        props_changed: bool,
     ) -> windows::core::Result<MediaState> {
         let props = s.TryGetMediaPropertiesAsync()?.join()?;
         let info = s.GetPlaybackInfo()?;
@@ -425,11 +433,12 @@ mod win {
         );
         let key = format!("{title}|{artist}|{album}");
 
-        // Players often send the text first and the artwork in a later event: only re-read the
-        // thumbnail when the track changed or we do not have one yet.
+        // Playback and timeline events do not change the artwork: keep it. Media property events
+        // may, even for the same track: players such as Apple Music first send a placeholder,
+        // then the real cover.
         let svc = app.state::<MediaService>();
         let cached_key = svc.lock().art_key.clone();
-        let artwork = if key == cached_key && prev.artwork.is_some() {
+        let artwork = if key == cached_key && prev.artwork.is_some() && !props_changed {
             prev.artwork.clone()
         } else {
             let art = read_artwork(&props).ok().flatten();

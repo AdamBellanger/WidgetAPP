@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "store_set",
     "system_snapshot",
     "weather_get",
+    "batteries_get",
     "media_get",
     "media_control",
     "media_recent",

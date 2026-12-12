@@ -134,7 +134,7 @@ pub fn system_snapshot(monitor: State<'_, SysMonitor>) -> Result<Snapshot, Strin
 }
 
 #[cfg(windows)]
-fn battery() -> Option<Battery> {
+pub fn battery() -> Option<Battery> {
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
     let mut s = SYSTEM_POWER_STATUS::default();
     // SAFETY: GetSystemPowerStatus only writes into the provided struct.
@@ -153,6 +153,6 @@ fn battery() -> Option<Battery> {
 }
 
 #[cfg(not(windows))]
-fn battery() -> Option<Battery> {
+pub fn battery() -> Option<Battery> {
     None
 }

@@ -1,0 +1,123 @@
+.batteries {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  container-type: size;
+  overflow: hidden;
+}
+.batteries.empty {
+  align-items: center;
+  color: var(--text-2);
+  font-size: 0.85em;
+  text-align: center;
+  gap: 6px;
+}
+.batteries .icon {
+  font-family: var(--font-icons);
+}
+.batteries .icon.big {
+  font-size: 26px;
+  color: var(--accent);
+}
+.batteries .gauges {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  justify-items: center;
+  align-items: center;
+  min-height: 0;
+}
+.batteries .gauge {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.batteries .dial {
+  position: relative;
+  width: min(22cqw, 56cqh, 96px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.batteries .dial svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.batteries .track {
+  fill: none;
+  stroke: var(--fill-2);
+  stroke-width: 6;
+}
+.batteries .bar {
+  fill: none;
+  stroke: #30d158;
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--dur-slow) var(--ease);
+}
+.batteries .warn .bar {
+  stroke: #ff9f0a;
+}
+.batteries .crit .bar {
+  stroke: var(--danger);
+}
+.batteries .dial .icon {
+  font-size: min(8cqw, 20cqh, 30px);
+  color: var(--text);
+}
+.batteries .bolt {
+  position: absolute;
+  top: -4%;
+  right: -6%;
+  display: grid;
+  place-items: center;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #30d158;
+  color: #fff;
+  font-family: var(--font-icons);
+  font-size: min(3.6cqw, 9cqh, 13px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.batteries figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.batteries .pct {
+  font: 600 0.9em var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.batteries .name {
+  font-size: 0.7em;
+  color: var(--text-2);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.batteries .hint {
+  font-size: 0.72em;
+  color: var(--text-2);
+  text-align: center;
+}
+@container (max-height: 100px) {
+  .batteries .name,
+  .batteries .hint {
+    display: none;
+  }
+}

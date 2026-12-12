@@ -1,4 +1,5 @@
 import { entry, type WidgetEntry } from "../core/widget";
+import batteries from "./batteries/manifest";
 import calendar from "./calendar/manifest";
 import clock from "./clock/manifest";
 import music from "./music/manifest";
@@ -22,6 +23,7 @@ export const widgets: WidgetEntry[] = [
   entry(quickcalls, () => import("./quickcalls/Widget")),
   entry(notes, () => import("./notes/Widget")),
   entry(todo, () => import("./todo/Widget")),
+  entry(batteries, () => import("./batteries/Widget")),
   entry(system, () => import("./system/Widget")),
 ];
 

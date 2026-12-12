@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-batteries-get"
+description = "Enables the batteries_get command without any pre-configured scope."
+commands.allow = ["batteries_get"]
+
+[[permission]]
+identifier = "deny-batteries-get"
+description = "Denies the batteries_get command without any pre-configured scope."
+commands.deny = ["batteries_get"]

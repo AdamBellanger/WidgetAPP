@@ -1,5 +1,6 @@
 mod actions;
 mod applemusic;
+mod batteries;
 mod calls;
 mod commands;
 mod config;
@@ -153,6 +154,7 @@ pub fn run() {
             store::store_set,
             system::system_snapshot,
             weather::weather_get,
+            batteries::batteries_get,
             media::media_get,
             media::media_control,
             media::media_recent,

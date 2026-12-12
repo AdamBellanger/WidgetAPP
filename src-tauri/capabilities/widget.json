@@ -20,6 +20,7 @@
     "allow-store-set",
     "allow-system-snapshot",
     "allow-weather-get",
+    "allow-batteries-get",
     "allow-media-get",
     "allow-media-control",
     "allow-media-recent",
