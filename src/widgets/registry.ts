@@ -3,6 +3,8 @@ import calendar from "./calendar/manifest";
 import clock from "./clock/manifest";
 import music from "./music/manifest";
 import notes from "./notes/manifest";
+import quickcalls from "./quickcalls/manifest";
+import reminders from "./reminders/manifest";
 import system from "./system/manifest";
 import todo from "./todo/manifest";
 import weather from "./weather/manifest";
@@ -16,6 +18,8 @@ export const widgets: WidgetEntry[] = [
   entry(calendar, () => import("./calendar/Widget")),
   entry(weather, () => import("./weather/Widget")),
   entry(music, () => import("./music/Widget")),
+  entry(reminders, () => import("./reminders/Widget")),
+  entry(quickcalls, () => import("./quickcalls/Widget")),
   entry(notes, () => import("./notes/Widget")),
   entry(todo, () => import("./todo/Widget")),
   entry(system, () => import("./system/Widget")),

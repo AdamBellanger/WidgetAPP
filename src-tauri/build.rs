@@ -16,6 +16,11 @@ const COMMANDS: &[&str] = &[
     "weather_get",
     "media_get",
     "media_control",
+    "reminders_list",
+    "reminders_upsert",
+    "reminders_delete",
+    "reminders_snooze",
+    "quick_call",
 ];
 
 fn main() {

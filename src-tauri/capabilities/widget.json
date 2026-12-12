@@ -21,6 +21,11 @@
     "allow-system-snapshot",
     "allow-weather-get",
     "allow-media-get",
-    "allow-media-control"
+    "allow-media-control",
+    "allow-reminders-list",
+    "allow-reminders-upsert",
+    "allow-reminders-delete",
+    "allow-reminders-snooze",
+    "allow-quick-call"
   ]
 }

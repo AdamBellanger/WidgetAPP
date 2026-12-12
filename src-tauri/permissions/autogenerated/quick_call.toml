@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-quick-call"
+description = "Enables the quick_call command without any pre-configured scope."
+commands.allow = ["quick_call"]
+
+[[permission]]
+identifier = "deny-quick-call"
+description = "Denies the quick_call command without any pre-configured scope."
+commands.deny = ["quick_call"]

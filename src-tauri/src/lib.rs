@@ -1,10 +1,12 @@
 mod actions;
+mod calls;
 mod commands;
 mod config;
 mod layout;
 mod logger;
 mod media;
 mod platform;
+mod reminders;
 mod state;
 mod store;
 mod system;
@@ -35,6 +37,22 @@ pub(crate) fn set_autostart(app: &AppHandle, enabled: bool) {
     }
 }
 
+/// Toasts need a registered AppUserModelId with an icon file on disk.
+fn register_toasts(root: &std::path::Path) {
+    #[cfg(windows)]
+    {
+        let icon = root.join("icon.png");
+        if !icon.exists() {
+            let _ = std::fs::write(&icon, include_bytes!("../icons/128x128.png"));
+        }
+        if let Err(e) = platform::register_aumid(&icon) {
+            log::warn!("AUMID registration failed, toasts will use the fallback: {e}");
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = root;
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let root = app.path().app_config_dir()?;
     logger::init(root.join("deskwidgets.log"));
@@ -58,6 +76,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(wm::GeometryTracker::default());
     app.manage(system::SysMonitor::default());
     app.manage(media::MediaService::default());
+    app.manage(reminders::Reminders::load(root.join("reminders.json")));
+    register_toasts(&root);
     app.manage(weather::WeatherService::new(
         root.join("cache").join("weather.json"),
     ));
@@ -75,6 +95,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         log::warn!("cannot register {EDIT_SHORTCUT}: {e}");
     }
     media::start(handle.clone());
+    reminders::start(handle.clone());
     wm::sync_windows(&handle);
     if !onboarded {
         wm::open_manager(&handle, Some("gallery"), None)?;
@@ -122,6 +143,11 @@ pub fn run() {
             weather::weather_get,
             media::media_get,
             media::media_control,
+            reminders::reminders_list,
+            reminders::reminders_upsert,
+            reminders::reminders_delete,
+            reminders::reminders_snooze,
+            calls::quick_call,
         ])
         .setup(setup)
         .build(tauri::generate_context!())

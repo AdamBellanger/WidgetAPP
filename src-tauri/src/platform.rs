@@ -86,3 +86,57 @@ pub fn style_widget_window(_window: &tauri::WebviewWindow) {}
 
 /// Desktop pinning, implemented in the desktop module (M6).
 pub fn pin_to_desktop(_window: &tauri::WebviewWindow, _enabled: bool) {}
+
+/// AppUserModelId used for toasts; equals the bundle identifier.
+pub const AUMID: &str = "com.deskwidgets.app";
+
+/// Register our AUMID for the current user so an unpackaged app can raise toasts with
+/// actions (HKCU\Software\Classes\AppUserModelId\<AUMID>: DisplayName + IconUri).
+#[cfg(windows)]
+pub fn register_aumid(icon: &std::path::Path) -> windows::core::Result<()> {
+    use windows::core::HSTRING;
+    use windows::Win32::System::Registry::{
+        RegCloseKey, RegCreateKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE,
+        REG_OPTION_NON_VOLATILE, REG_SZ,
+    };
+    fn wide(s: &str) -> Vec<u8> {
+        s.encode_utf16()
+            .chain(std::iter::once(0))
+            .flat_map(u16::to_le_bytes)
+            .collect()
+    }
+    let subkey = HSTRING::from(format!("Software\\Classes\\AppUserModelId\\{AUMID}"));
+    let mut key = HKEY::default();
+    // SAFETY: plain registry calls on a key we create and close here.
+    unsafe {
+        RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            &subkey,
+            None,
+            None,
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE,
+            None,
+            &mut key,
+            None,
+        )
+        .ok()?;
+        let name = RegSetValueExW(
+            key,
+            &HSTRING::from("DisplayName"),
+            None,
+            REG_SZ,
+            Some(&wide("DeskWidgets")),
+        );
+        let icon = RegSetValueExW(
+            key,
+            &HSTRING::from("IconUri"),
+            None,
+            REG_SZ,
+            Some(&wide(&icon.to_string_lossy())),
+        );
+        let _ = RegCloseKey(key);
+        name.ok()?;
+        icon.ok()
+    }
+}
