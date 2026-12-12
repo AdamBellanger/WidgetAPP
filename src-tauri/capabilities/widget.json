@@ -17,6 +17,7 @@
     "allow-remove-instance",
     "allow-open-manager",
     "allow-store-get",
-    "allow-store-set"
+    "allow-store-set",
+    "allow-system-snapshot"
   ]
 }

@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "quit_app",
     "store_get",
     "store_set",
+    "system_snapshot",
 ];
 
 fn main() {

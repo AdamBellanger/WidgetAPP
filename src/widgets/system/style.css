@@ -1,0 +1,78 @@
+.system {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  container-type: size;
+}
+.system .rings {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  justify-items: center;
+  flex: 1;
+  min-height: 0;
+}
+.ring {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.ring svg {
+  /* Diameter: as wide as the column allows, capped by the widget height. */
+  width: min(21cqw, 58cqh, 120px);
+  height: auto;
+}
+.ring .track {
+  fill: none;
+  stroke: var(--fill-2);
+  stroke-width: 7;
+}
+.ring .bar {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--dur-slow) var(--ease);
+}
+.ring.warn .bar {
+  stroke: #ff9f0a;
+}
+.ring.crit .bar {
+  stroke: var(--danger);
+}
+.ring text {
+  font: 600 15px var(--font-display);
+  fill: var(--text);
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-variant-numeric: tabular-nums;
+}
+.ring .pct {
+  font-size: 9px;
+  fill: var(--text-2);
+}
+.ring figcaption {
+  font-size: 0.78em;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.system .net {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  font-size: 0.82em;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.system .net .icon {
+  font-size: 10px;
+  color: var(--accent);
+}

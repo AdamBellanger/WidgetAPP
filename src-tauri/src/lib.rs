@@ -6,6 +6,7 @@ mod logger;
 mod platform;
 mod state;
 mod store;
+mod system;
 mod tray;
 mod wm;
 
@@ -53,6 +54,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let autostart = config.global.autostart;
     app.manage(AppState::new(paths, config));
     app.manage(wm::GeometryTracker::default());
+    app.manage(system::SysMonitor::default());
 
     let handle = app.handle().clone();
     let st = app.state::<AppState>();
@@ -109,6 +111,7 @@ pub fn run() {
             commands::quit_app,
             store::store_get,
             store::store_set,
+            system::system_snapshot,
         ])
         .setup(setup)
         .build(tauri::generate_context!())

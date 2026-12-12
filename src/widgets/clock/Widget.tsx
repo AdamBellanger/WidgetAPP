@@ -86,8 +86,13 @@ function Analog({ p, s, label }: { p: Parts; s: Settings; label: string }) {
             </text>
           );
         })}
+        {s.showDate && (
+          <text class="date" x="100" y="140">
+            {p.weekday.slice(0, 3)}. {p.date.split(" ")[0]}
+          </text>
+        )}
         {label && (
-          <text class="zone" x="100" y="136">
+          <text class="zone" x="100" y="64">
             {label}
           </text>
         )}
@@ -141,11 +146,6 @@ export default function Clock({ settings, active }: WidgetProps<typeof manifest.
         <Analog p={p} s={settings} label={label} />
       ) : (
         <Digital p={p} s={settings} label={label} />
-      )}
-      {settings.mode === "analog" && settings.showDate && (
-        <div class="clock-date-chip">
-          {p.weekday.slice(0, 3)}. {p.date.split(" ")[0]}
-        </div>
       )}
     </div>
   );

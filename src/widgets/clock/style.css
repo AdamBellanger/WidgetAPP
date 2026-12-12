@@ -44,6 +44,13 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.clock-analog .date {
+  font: 700 10px var(--font-ui);
+  fill: var(--accent);
+  text-anchor: middle;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 .clock-analog .hand {
   stroke: var(--text);
   stroke-linecap: round;
@@ -63,16 +70,6 @@
 }
 .clock-analog .pivot-second {
   fill: var(--accent);
-}
-
-.clock-date-chip {
-  position: absolute;
-  bottom: 8%;
-  font-size: max(10px, 5.5cqmin);
-  font-weight: 600;
-  color: var(--accent);
-  text-transform: capitalize;
-  opacity: 0;
 }
 
 .clock-digital {
@@ -106,5 +103,7 @@
   margin-top: 0.3em;
   font-size: max(12px, 8cqmin);
   color: var(--text-2);
-  text-transform: capitalize;
+}
+.clock-digital .date::first-letter {
+  text-transform: uppercase;
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { core, store, subscribe } from "./api";
-import { msUntilNext, msUntilNextLocalMinute } from "./time";
+import { msUntilMidnight, msUntilNext, msUntilNextLocalMinute } from "./time";
 import type { Config, Runtime } from "./types";
 
 export function useConfig(): Config | null {
@@ -61,6 +61,23 @@ export function useClock(period: "second" | "minute", active: boolean): Date {
     return () => clearTimeout(timer);
   }, [period, active]);
   return now;
+}
+
+/** Today's date, refreshed once at local midnight (and when the widget becomes active again). */
+export function useToday(active: boolean): Date {
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    if (!active) return;
+    let timer = 0;
+    const tick = () => {
+      const d = new Date();
+      setToday(d);
+      timer = window.setTimeout(tick, msUntilMidnight(d) + 500);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [active]);
+  return today;
 }
 
 /** Run `fn` now and then every `periodMs` while active (aligned to the period). */

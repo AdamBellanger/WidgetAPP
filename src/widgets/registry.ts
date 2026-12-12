@@ -1,10 +1,20 @@
 import { entry, type WidgetEntry } from "../core/widget";
+import calendar from "./calendar/manifest";
 import clock from "./clock/manifest";
+import notes from "./notes/manifest";
+import system from "./system/manifest";
+import todo from "./todo/manifest";
 
 /**
  * All available widgets. Adding a widget = creating `src/widgets/<id>/` with
  * manifest.ts, Widget.tsx and style.css, then adding one line here.
  */
-export const widgets: WidgetEntry[] = [entry(clock, () => import("./clock/Widget"))];
+export const widgets: WidgetEntry[] = [
+  entry(clock, () => import("./clock/Widget")),
+  entry(calendar, () => import("./calendar/Widget")),
+  entry(notes, () => import("./notes/Widget")),
+  entry(todo, () => import("./todo/Widget")),
+  entry(system, () => import("./system/Widget")),
+];
 
 export const widgetsByType = new Map(widgets.map((w) => [w.manifest.id, w]));
