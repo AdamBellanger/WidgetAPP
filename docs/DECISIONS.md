@@ -45,12 +45,17 @@ limites connues. Règle suivie : en cas d'ambiguïté, l'option la plus simple e
 - **Coins et bordure** : `DWMWCP_DONOTROUND` et `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE`
   suppriment l'arrondi et la bordure 1 px de Windows 11 ; l'arrondi de 22 px est dessiné
   en CSS sur une fenêtre transparente.
-- **Pas de vrai flou en v1.** L'effet `acrylic` de Windows (`windowEffects`) a été testé
-  (option « expérimentale » dans les réglages) : DWM peint la matière sur **tout le rectangle**
-  de la fenêtre, donc les coins arrondis CSS laissent apparaître des coins carrés gris, et le
-  rendu sur le fond d'écran est un gris uniforme plutôt qu'un flou. Option conservée, désactivée
-  par défaut ; le rendu par défaut est un verre opaque à 90-93 % avec dégradé et bordure
-  intérieure.
+- **Verre translucide (flou réel)**. L'effet `acrylic` de `windowEffects` a été écarté : DWM
+  peint la matière sur tout le rectangle de la fenêtre (coins carrés gris) et le rendu sur le
+  fond d'écran était un gris uniforme. Lire le fichier du fond d'écran n'était pas viable non
+  plus (fond animé Wallpaper Engine). Solution retenue (`platform.rs`, module `backdrop`) :
+  `Windows.UI.Composition`, une `DesktopWindowTarget` sous la WebView2 avec un `SpriteVisual`
+  peint par `CreateHostBackdropBrush` (le flou système de ce qui est derrière la fenêtre),
+  découpé par une géométrie arrondie de 22 px × échelle DPI. Nécessite
+  `DWMWA_USE_HOSTBACKDROPBRUSH`, un `DispatcherQueueController` sur le thread UI, et un
+  redimensionnement sur `WM_SIZE`/`WM_DPICHANGED`. Le CSS ne pose plus qu'une teinte à 38-52 %.
+  Réglage « Verre translucide » (activé par défaut, migration v4) ; désactivé, on revient au
+  verre opaque. Vérifié sur un fond animé, en thème sombre et clair.
 - **Win+D (« Afficher le bureau »)**. Win+D met la fenêtre du bureau (Progman) au-dessus de
   toutes les applications, ce qui recouvrait les widgets.
   - _Essai 1, écarté : faire de Progman le propriétaire des widgets._ Les widgets restaient
@@ -67,6 +72,9 @@ limites connues. Règle suivie : en cas d'ambiguïté, l'option la plus simple e
     application reprend le premier plan, ils retournent tout au fond. La barre des tâches, les
     toasts et le menu Démarrer, qui prennent brièvement le premier plan, sont ignorés.
     Un simple clic sur le bureau alors que des fenêtres sont ouvertes ne fait rien remonter.
+  - Course corrigée : une fenêtre plein écran sans bordure (Roblox) n'est pas réduite par
+    Win+D et est encore au-dessus du bureau quand l'événement arrive ; Windows la passe dessous
+    un instant après. Si le bureau paraît couvert, on vérifie de nouveau à 250 ms et 1 s.
   - Vérifié avec de vrais appuis sur Win+D : widgets visibles sur le bureau affiché, puis
     fenêtres restaurées par le second Win+D, widgets de nouveau derrière.
   - L'option « Épingler au bureau » est activée par défaut (migration de configuration v3 :
@@ -84,16 +92,18 @@ limites connues. Règle suivie : en cas d'ambiguïté, l'option la plus simple e
 
 ## Configuration et disposition
 
-- `config.json` avec `schemaVersion` (actuellement 3) et migrations successives v0 → v1 → v2
-  → v3, testées. Lecture tolérante instance par instance ; un fichier illisible ou d'une
+- `config.json` avec `schemaVersion` (actuellement 4) et migrations successives v0 → v1 → v2
+  → v3 → v4, testées (v4 : verre translucide activé, grille magnétique à 0 = placement libre). Lecture tolérante instance par instance ; un fichier illisible ou d'une
   version future est mis de côté (`config.json.bad-<horodatage>`) au lieu d'être écrasé.
 - Écriture atomique (fichier temporaire, `sync_all`, `rename`) avec un délai de 400 ms pour
   regrouper les rafales de modifications ; écriture immédiate à la fermeture.
 - Positions **relatives à l'écran** (nom du moniteur + coordonnées logiques + facteur d'échelle
   au moment de l'enregistrement). Si l'écran a disparu, le widget est replacé sur l'écran
   principal, dans la zone de travail.
-- La géométrie n'est enregistrée qu'en mode édition, pour qu'un changement d'écran ou de DPI
-  n'écrase pas la disposition.
+- **Déplacement libre** : un widget se déplace en le faisant glisser n'importe où (au-delà de
+  4 px, hors boutons et champs), sans mode édition. La position est enregistrée à la fin du
+  déplacement (`WM_EXITSIZEMOVE`), jamais sur les déplacements faits par Windows (changement
+  d'écran ou de DPI), pour ne pas écraser la disposition.
 - **Non testé en conditions réelles : multi-écrans à DPI mixtes.** Pendant le développement,
   un seul écran (2560×1600 à 150 %) était branché : le second écran présent au départ a été
   déconnecté, ce qui a seulement permis de vérifier le repli vers l'écran principal. Les calculs
@@ -104,9 +114,51 @@ limites connues. Règle suivie : en cas d'ambiguïté, l'option la plus simple e
 - **Météo** : Open-Meteo (gratuit, sans clé). Géocodage puis prévisions, cache disque de
   15 min par ville et unité ; hors ligne, la dernière réponse est affichée comme périmée.
   « Ville, CC » (code pays) lève les ambiguïtés (« Paris, US »).
+- **Météo, position** : par défaut la localisation Windows (`Geolocator`, position de moins de
+  30 min acceptée), arrondie à 0,01° (environ 1 km) avant tout envoi. Le nom du lieu vient du
+  géocodage inverse d'OpenStreetMap (Nominatim), demandé une fois par position puis mis en
+  cache. Localisation refusée ou indisponible : repli sur la ville saisie.
 - **Musique** : Windows SMTC (`GlobalSystemMediaTransportControlsSessionManager`), piloté par
   événements, sans sondage. Apple Music envoie « Artiste — Album » dans le champ artiste :
-  séparé quand l'album est vide. Pochette lue en mémoire (3 Mo maximum) et envoyée en data URL.
+  séparé quand l'album est vide. Pochette lue en mémoire (3 Mo maximum) et envoyée en data URL,
+  relue à chaque changement de propriétés (Apple Music envoie d'abord une pochette provisoire).
+- **Musique, « Récemment écouté »** : Apple Music pour Windows n'expose aucune API de lecture
+  et n'apparaît dans SMTC qu'une fois la lecture lancée ; ses liens `musics://` ouvrent une
+  page sans la lire, et les touches multimédia ne font rien file vide (vérifié). Solution :
+  - les 6 derniers albums joués dans Apple Music sont mémorisés (`cache/media-recent.json`) ;
+  - un clic retrouve la page de l'album via la recherche publique du catalogue Apple
+    (`itunes.apple.com/search`, uniquement au clic, résultat mis en cache), l'ouvre dans
+    Apple Music, puis appuie sur « Lecture » via **UI Automation** (l'API d'accessibilité,
+    identifiant stable `PlayButtonElement`), jusqu'à ce que SMTC confirme que cet album joue
+    (juste après le lancement Apple Music ignore le bouton pendant sa connexion) ;
+  - la fenêtre est ensuite réduite si c'est le widget qui l'a ouverte (réglage) ;
+  - lancement via `explorer.exe` et non `ShellExecute` : Windows refuse de démarrer une app
+    empaquetée depuis un processus élevé ; explorer la lance au nom de l'utilisateur. Les liens
+    sont reconstruits sans paramètres (explorer ignore un lien avec `?`).
+  - Mesuré : 9-10 s entre le clic et la musique, Apple Music fermé au départ.
+  - Limite : on relance l'album depuis le début, pas le morceau exact (aucune voie fiable).
+- **Batteries** : batterie du PC (`GetSystemPowerStatus`) et des appareils Bluetooth
+  **connectés**, lue avec Configuration Manager (propriété
+  `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2`, publiée par la pile Bluetooth de Windows pour
+  le profil mains libres et le service batterie BLE ; connexion :
+  `{83DA6326-97A6-4088-9453-A1923F573B29} 15`). Un nœud par appareil physique (ContainerId),
+  nom de l'appareil plutôt que celui du profil. Limite : AirPods = une seule valeur (Windows
+  ne distingue pas écouteurs et boîtier).
+- **Calendrier iCloud** : Apple n'offre aucune « connexion avec Apple » aux apps tierces pour
+  les données ; le seul accès est CalDAV avec un **mot de passe pour app** créé sur
+  appleid.apple.com. Identifiant et mot de passe sont vérifiés contre iCloud puis gardés dans
+  le **Gestionnaire d'identification Windows** (jamais dans `config.json`, ni dans un fichier).
+  Lecture seule. Découverte standard (`current-user-principal`, `calendar-home-set`),
+  calendriers d'événements seulement (les listes de Rappels sont ignorées), événements d'un mois
+  en arrière à six mois en avant, synchronisés toutes les 15 min et mis en cache
+  (`cache/icloud.json`) pour rester affichés hors ligne. Les redirections ne sont suivies avec
+  les identifiants que vers le même hôte ou entre hôtes `*.icloud.com` en HTTPS.
+  Récurrences développées localement (quotidienne, hebdomadaire avec jours, mensuelle par jour
+  ou « n-ième jour », annuelle, `COUNT`, `UNTIL`, `EXDATE`, occurrences déplacées). Les heures
+  avec fuseau (`TZID`) sont lues comme heure locale du PC (pas de base de fuseaux embarquée) :
+  exact pour un agenda dans le fuseau de l'utilisateur. Testé de bout en bout contre un serveur
+  CalDAV local (Radicale) ; **non testé contre iCloud lui-même** (pas d'identifiants).
+  Apple Musique et les autres données iCloud ne sont pas accessibles de cette façon.
 - **Rappels** :
   - Heures stockées en **heure murale locale** (`NaiveDateTime`) : « 8 h tous les jours »
     reste 8 h après un changement d'heure.
@@ -128,7 +180,8 @@ limites connues. Règle suivie : en cas d'ambiguïté, l'option la plus simple e
   s'ouvre, l'appel se lance d'un clic. Il n'existe pas d'API publique pour lire les appels du
   téléphone : **aucun appel entrant n'est simulé ni affiché.** Photos des contacts
   redimensionnées en JPEG 96 px dans le widget avant stockage.
-- **Système** : `sysinfo` initialisé paresseusement ; batterie via `GetSystemPowerStatus`.
+- **Système** (toujours disponible dans la galerie) : `sysinfo` initialisé paresseusement ;
+  batterie via `GetSystemPowerStatus`.
   L'anneau de batterie alerte quand la charge est basse, pas quand elle est pleine.
 
 ## Démarrage, instance unique, raccourcis
@@ -153,3 +206,14 @@ Le plugin updater n'est pas inclus en v1. Pour l'activer :
    `"plugins": { "updater": { "pubkey": "<clé publique>", "endpoints": ["https://github.com/<compte>/<dépôt>/releases/latest/download/latest.json"] } }`.
 
 La clé privée ne doit jamais être commitée. Aucun secret n'est présent dans le dépôt.
+
+## Outils de développement
+
+- Vitest a son propre dossier de cache (`node_modules/.vitest`) pour ne pas partager celui du
+  serveur Vite de `tauri dev`.
+- Sous Windows, lancer les tests depuis un dossier dont la lettre de lecteur est en minuscule
+  (`c:\...`, comme le fait parfois l'IDE) charge vitest deux fois et fait échouer tous les
+  fichiers (« Cannot read properties of undefined (reading 'config') ») : lancer depuis
+  `C:\...`.
+- En build de débogage uniquement, `DESKWIDGETS_CALDAV_URL` remplace iCloud par un serveur
+  CalDAV local pour les tests.

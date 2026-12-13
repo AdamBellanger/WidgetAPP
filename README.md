@@ -1,24 +1,26 @@
 # DeskWidgets
 
 Widgets de bureau pour Windows 11, inspirés des widgets macOS : verre dépoli, coins arrondis,
-animations douces. Légers, personnalisables, toujours là, et **100 % locaux** : pas de
-compte, pas de serveur, pas de télémétrie.
+animations douces. Légers, personnalisables, toujours là, et **locaux** : aucun compte
+DeskWidgets, aucun serveur à nous, aucune télémétrie. Seuls la météo, la relance d'un album
+Apple Music et le calendrier iCloud (si vous le connectez) contactent Internet.
 
 ![Icône](assets/icon.png)
 
 ## Widgets inclus
 
-| Widget         | Ce qu'il fait                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------- |
-| Horloge        | Analogique ou numérique, secondes en option, fuseau horaire au choix                              |
-| Calendrier     | Mois en cours, numéros de semaine, aujourd'hui mis en avant                                       |
-| Météo          | Open-Meteo (sans clé), conditions actuelles, prochaines heures et jours, cache 15 min, hors ligne |
-| Musique        | Titre, artiste, pochette et commandes du lecteur en cours (Spotify, Apple Music, navigateur…)     |
-| Rappels        | Rappels ponctuels, quotidiens ou hebdomadaires, notification Windows avec « Reporter 5/10 min »   |
-| Appels rapides | Favoris en un clic : téléphone (`tel:`), Microsoft Teams ou WhatsApp                              |
-| Système        | Processeur, mémoire, disque, batterie et débit réseau                                             |
-| Notes          | Bloc-notes enregistré automatiquement                                                             |
-| À faire        | Liste de tâches simple                                                                            |
+| Widget         | Ce qu'il fait                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| Horloge        | Numérique ou analogique, secondes en option, fuseau horaire au choix                                     |
+| Calendrier     | Mois en cours, numéros de semaine, et vos événements iCloud (lecture seule)                              |
+| Météo          | Votre position (localisation Windows) ou une ville, prochaines heures et jours, cache 15 min, hors ligne |
+| Musique        | Morceau en cours et commandes ; quand rien ne joue, vos derniers albums Apple Music, relancés en un clic |
+| Batteries      | Batterie du PC et des appareils Bluetooth connectés (AirPods, casque, souris…)                           |
+| Rappels        | Rappels ponctuels, quotidiens ou hebdomadaires, notification Windows avec « Reporter 5/10 min »          |
+| Appels rapides | Favoris en un clic : téléphone (`tel:`), Microsoft Teams ou WhatsApp                                     |
+| Système        | Processeur, mémoire, disque, batterie et débit réseau                                                    |
+| Notes          | Bloc-notes enregistré automatiquement                                                                    |
+| À faire        | Liste de tâches simple                                                                                   |
 
 Chaque widget peut être ajouté plusieurs fois, avec ses propres réglages (thème, opacité,
 couleur d'accent, taille du texte et options propres au widget).
@@ -38,15 +40,25 @@ Au premier lancement, la **galerie** s'ouvre : choisissez un ensemble de départ
 widgets un par un. Ensuite, tout passe par l'icône DeskWidgets de la zone de notification :
 
 - **clic gauche** : ouvre le gestionnaire (galerie, liste des widgets, réglages) ;
-- **Mode édition** (ou `Ctrl+Alt+E` n'importe où) : déplacez les widgets à la souris,
-  redimensionnez-les par le coin inférieur droit (aimantation sur une grille de 20 px),
-  dupliquez, supprimez ou ouvrez leurs réglages ;
+- **déplacer un widget** : faites-le glisser n'importe où, à tout moment ;
+- **Mode édition** (ou `Ctrl+Alt+E` n'importe où) : redimensionnez les widgets par le coin
+  inférieur droit, dupliquez, supprimez ou ouvrez leurs réglages ;
 - **Tout masquer / afficher** ;
 - **Quitter DeskWidgets**.
 
-Réglages généraux : thème (système, sombre, clair), couleur d'accent, démarrage avec Windows,
+Réglages généraux : thème (système, sombre, clair), couleur d'accent, verre translucide (flou de
+l'arrière-plan, activé par défaut), grille magnétique (libre par défaut), démarrage avec Windows,
 épinglage au bureau (les widgets restent visibles après `Win+D`), mode jeu (widgets masqués
 et mis en pause quand une application plein écran est au premier plan).
+
+**Calendrier iCloud** : Apple ne propose pas de « connexion avec Apple » pour les applications
+tierces. Créez un **mot de passe pour app** sur [appleid.apple.com](https://appleid.apple.com)
+(Connexion et sécurité › Mots de passe pour app), puis saisissez-le avec votre identifiant
+Apple dans Réglages › Comptes. Votre vrai mot de passe Apple n'est jamais demandé.
+
+**Musique** : quand rien ne joue, le widget propose vos derniers albums Apple Music. Un clic
+ouvre Apple Music en arrière-plan, lance l'album et réduit la fenêtre (environ 10 s si Apple
+Music était fermé). Inutile de laisser Apple Music ouvert en permanence.
 
 Les widgets restent au fond de la pile des fenêtres : ils ne passent jamais devant vos
 applications, n'apparaissent ni dans la barre des tâches ni dans `Alt+Tab`.
@@ -55,17 +67,26 @@ applications, n'apparaissent ni dans la barre des tâches ni dans `Alt+Tab`.
 
 Tout est stocké dans `%APPDATA%\com.deskwidgets.app` :
 
-| Fichier / dossier | Contenu                                                    |
-| ----------------- | ---------------------------------------------------------- |
-| `config.json`     | Disposition et réglages (versionné, migré automatiquement) |
-| `reminders.json`  | Rappels                                                    |
-| `data/<widget>/`  | Données de chaque widget (notes, tâches, favoris)          |
-| `cache/`          | Cache météo                                                |
-| `deskwidgets.log` | Journal local (taille limitée)                             |
+| Fichier / dossier | Contenu                                                                |
+| ----------------- | ---------------------------------------------------------------------- |
+| `config.json`     | Disposition et réglages (versionné, migré automatiquement)             |
+| `reminders.json`  | Rappels                                                                |
+| `data/<widget>/`  | Données de chaque widget (notes, tâches, favoris)                      |
+| `cache/`          | Météo, derniers albums écoutés, événements iCloud (pour le hors ligne) |
+| `deskwidgets.log` | Journal local (taille limitée)                                         |
 
-Seul le widget Météo accède au réseau (`api.open-meteo.com` et `geocoding-api.open-meteo.com`),
-uniquement pour la ville que vous avez saisie. Les appels sont faits par le processus Rust ;
-l'interface n'a aucun accès réseau (CSP stricte).
+Le mot de passe pour app iCloud est gardé dans le **Gestionnaire d'identification Windows**,
+jamais dans ces fichiers. « Déconnecter » le supprime avec les événements en cache.
+
+Accès réseau, tous faits par le processus Rust (l'interface n'a aucun accès réseau, CSP
+stricte) :
+
+- Météo : `api.open-meteo.com` et `geocoding-api.open-meteo.com` ; avec « Ma position », la
+  position arrondie à environ 1 km est envoyée à Open-Meteo et, une fois, au géocodage inverse
+  d'OpenStreetMap (`nominatim.openstreetmap.org`) pour le nom du lieu ;
+- Musique : `itunes.apple.com/search` (album et artiste), seulement quand vous cliquez sur un
+  album, pour trouver sa page Apple Music ;
+- Calendrier : `caldav.icloud.com`, seulement si vous avez connecté un compte.
 
 Le widget Appels rapides ne fait qu'ouvrir l'application d'appel choisie. Windows n'offre
 aucune API publique pour lire les appels du téléphone : DeskWidgets n'affiche donc aucun
