@@ -113,3 +113,71 @@
   color: var(--on-accent);
   font-weight: 700;
 }
+
+/* iCloud events */
+.grid .day {
+  position: relative;
+}
+.grid .day.busy::after {
+  content: "";
+  position: absolute;
+  bottom: 0.18em;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--event-color, var(--accent));
+}
+.grid .day.today.busy::after {
+  background: var(--on-accent);
+}
+.events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.8em;
+}
+.today-panel .events {
+  margin-top: 10px;
+}
+.events.next {
+  margin-top: 6px;
+}
+.event {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.event .dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.event .when {
+  flex-shrink: 0;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.event .what {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Wide layout: the side panel already lists the next events. */
+@container (min-aspect-ratio: 8 / 5) {
+  .events.next {
+    display: none;
+  }
+}
+@container (max-height: 230px) {
+  .events.next {
+    display: none;
+  }
+}

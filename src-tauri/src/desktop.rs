@@ -122,8 +122,12 @@ mod win {
             let pin = app.state::<AppState>().config().global.pin_to_desktop;
             let covered = app_window_above(hwnd);
             log::debug!("desktop: foreground desktop, pin={pin} covered={covered}");
-            if pin && !crate::wm::debug_topmost() && !covered {
-                raise(app);
+            if pin && !crate::wm::debug_topmost() {
+                if covered {
+                    recheck_covered(hwnd);
+                } else {
+                    raise(app);
+                }
             }
         } else if RAISED.load(Ordering::SeqCst) {
             // Shell surfaces (taskbar, toasts, Start, flyouts) take the foreground without
@@ -154,6 +158,29 @@ mod win {
             );
             crate::actions::set_suspended(app, fullscreen);
         }
+    }
+
+    /// "Show desktop" lowers the other windows a moment after the desktop takes the
+    /// foreground: a window that is not minimised (a borderless fullscreen game, for example)
+    /// can still be above it when the event arrives. Look again shortly after.
+    fn recheck_covered(desktop: HWND) {
+        let raw = desktop.0 as isize;
+        tauri::async_runtime::spawn(async move {
+            for delay in [250u64, 750] {
+                tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+                let Some(app) = APP.get() else { return };
+                let desktop = HWND(raw as *mut _);
+                // SAFETY: plain query.
+                if unsafe { GetForegroundWindow() } != desktop {
+                    return;
+                }
+                if !app_window_above(desktop) {
+                    log::debug!("desktop: no longer covered, raising");
+                    raise(app);
+                    return;
+                }
+            }
+        });
     }
 
     /// Apps often switch to fullscreen just after taking the foreground (borderless resize,

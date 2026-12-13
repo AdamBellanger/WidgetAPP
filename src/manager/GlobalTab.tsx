@@ -1,5 +1,6 @@
 import { core } from "../core/api";
 import type { Config, GlobalSettings, Runtime, ThemeMode } from "../core/types";
+import { ICloudSection } from "./ICloudSection";
 import { ColorPicker } from "./SettingsForm";
 
 const THEMES: { value: ThemeMode; label: string }[] = [
@@ -127,6 +128,9 @@ export function GlobalTab({ config, runtime }: { config: Config; runtime: Runtim
           />
         </label>
       </div>
+
+      <h3>Comptes</h3>
+      <ICloudSection />
 
       <div class="footer-actions">
         <button class="btn danger" onClick={() => void core.quit()}>

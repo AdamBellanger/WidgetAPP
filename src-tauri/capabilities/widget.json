@@ -21,6 +21,8 @@
     "allow-system-snapshot",
     "allow-weather-get",
     "allow-batteries-get",
+    "allow-calendar-events",
+    "allow-calendar-sync",
     "allow-media-get",
     "allow-media-control",
     "allow-media-recent",

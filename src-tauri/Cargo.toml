@@ -28,6 +28,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
 base64 = "0.22"
 log = "0.4"
+roxmltree = "0.21.3"
 
 [profile.release]
 codegen-units = 1
@@ -56,6 +57,7 @@ windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  "Win32_Security_Credentials",
   "Win32_System_Com",
   "Win32_System_Power",
   "Win32_System_Registry",

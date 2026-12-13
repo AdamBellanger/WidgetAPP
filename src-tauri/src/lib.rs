@@ -5,11 +5,14 @@ mod calls;
 mod commands;
 mod config;
 mod desktop;
+mod icloud;
+mod ics;
 mod layout;
 mod logger;
 mod media;
 mod platform;
 mod reminders;
+mod secrets;
 mod state;
 mod store;
 mod system;
@@ -94,6 +97,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     ));
     app.manage(reminders::Reminders::load(root.join("reminders.json")));
     register_toasts(&root);
+    app.manage(icloud::ICloud::new(root.join("cache").join("icloud.json")));
     app.manage(weather::WeatherService::new(
         root.join("cache").join("weather.json"),
     ));
@@ -112,6 +116,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     media::start(handle.clone());
     reminders::start(handle.clone());
+    icloud::start(handle.clone());
     wm::install_move_handler(&handle);
     wm::sync_windows(&handle);
     desktop::start(app.handle());
@@ -155,6 +160,10 @@ pub fn run() {
             system::system_snapshot,
             weather::weather_get,
             batteries::batteries_get,
+            icloud::calendar_events,
+            icloud::calendar_sync,
+            icloud::icloud_connect,
+            icloud::icloud_disconnect,
             media::media_get,
             media::media_control,
             media::media_recent,

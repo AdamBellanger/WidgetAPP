@@ -15,6 +15,10 @@
     "allow-remove-instance",
     "allow-update-instance-settings",
     "allow-update-global",
+    "allow-calendar-events",
+    "allow-calendar-sync",
+    "allow-icloud-connect",
+    "allow-icloud-disconnect",
     "allow-quit-app"
   ]
 }
